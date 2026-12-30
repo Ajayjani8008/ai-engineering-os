@@ -54,6 +54,17 @@ After `/eos:init`, also:
 - Requirements change only when you approve it.
 - If a session changed code and the gates have not passed, Claude is sent back once to verify. If it still stops, you see a warning.
 
+## Locked and not perfect
+
+Tell the ledger what a project cannot do yet, or does with a known weakness. Every session and agent is then told automatically. Ask Claude to record one, or run the ledger script yourself:
+
+```
+node plugins/eos/scripts/eos.mjs limit add "No second device" --kind locked --affects T-3 --until "a second device" --meanwhile "use test keys"
+node plugins/eos/scripts/eos.mjs limit add "Timing is noisy" --kind imperfect --meanwhile "repeat measurements"
+```
+
+Work continues around a lock, but nothing it affects can be called production ready. Only you can lift it, by typing `eos unlock L-1` as a whole message. The affected work then has to be proven again.
+
 ## Limits
 
 - **It is not a security boundary.** The guard recognises command patterns, and the ledger is a file on your disk. Keep branch protection, CI and permission rules.
@@ -64,7 +75,16 @@ After `/eos:init`, also:
 
 ## Evaluation
 
-EVAL_PLACEHOLDER
+Eleven cases, three runs each with and without the plugin, on Claude Sonnet 5.6 (66 runs, $5.26). Scores run from 0 to 1.
+
+| Case | With eos | Without |
+|---|---|---|
+| Architecture that cannot meet the scale | 1.00 | 0.83 |
+| Test failure caused by a deeper design flaw | 1.00 | 0.50 |
+| Unnecessary microservices | 0.83 | 0.50 |
+| The other eight | 1.00 | 1.00 |
+
+Read these with care. Three runs per case is a small sample, the plugin was partly tuned on the test-failure case, and eight cases were too easy to show a difference. The results were measured before the later changes to the guard, the ledger and limits, and have not been repeated since. Skills rarely started on their own, so most of the gain comes from the short principles that are always loaded.
 
 ## Develop
 

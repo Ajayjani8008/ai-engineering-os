@@ -57,7 +57,7 @@
         "plugins/eos/hooks",
         "tests"
       ],
-      "status": "implemented",
+      "status": "tested",
       "history": [
         {
           "at": "2026-12-30T08:22:06.445Z",
@@ -74,6 +74,12 @@
           "to": "implemented",
           "note": "CLI, hooks, libraries and tests written",
           "fingerprint": "0d24a5c263d8c9f8b0195b6d845090351e1b13140b52188933fd1957ed0e9916"
+        },
+        {
+          "at": "2026-12-30T10:54:57.024Z",
+          "to": "tested",
+          "note": "Gates pass after fixing the minor findings from reviews R-1 to R-3",
+          "fingerprint": "68606e64f8d757c57c718e8f329a29e3b7e4f00619643e38b1efa2b2fd87e9f6"
         }
       ]
     },
@@ -103,7 +109,276 @@
       ]
     }
   ],
-  "gateRuns": [],
-  "reviews": [],
-  "approvals": []
+  "gateRuns": [
+    {
+      "at": "2026-12-30T10:38:14.221Z",
+      "fingerprint": "c3529e020d7823f4f66d081a7746de4d4ae971a65d2afe1a6bdeef298f65561b",
+      "configHash": "ae6355630b4287087fc37b0e9c656382794b73ed8ac3c9a1fc8d71f1434ca35f",
+      "results": [
+        {
+          "id": "secrets",
+          "category": "security",
+          "ok": false,
+          "advisory": false,
+          "ms": 10
+        },
+        {
+          "id": "lint",
+          "category": "static",
+          "ok": true,
+          "advisory": false,
+          "ms": 226
+        },
+        {
+          "id": "test",
+          "category": "test",
+          "ok": true,
+          "advisory": false,
+          "ms": 72435
+        },
+        {
+          "id": "plugin-validate",
+          "category": "static",
+          "ok": true,
+          "advisory": false,
+          "ms": 1682
+        }
+      ],
+      "pass": false,
+      "testsRan": true,
+      "id": "G-1"
+    },
+    {
+      "at": "2026-12-30T10:54:56.922Z",
+      "fingerprint": "68606e64f8d757c57c718e8f329a29e3b7e4f00619643e38b1efa2b2fd87e9f6",
+      "configHash": "ae6355630b4287087fc37b0e9c656382794b73ed8ac3c9a1fc8d71f1434ca35f",
+      "results": [
+        {
+          "id": "secrets",
+          "category": "security",
+          "ok": true,
+          "advisory": false,
+          "ms": 12
+        },
+        {
+          "id": "lint",
+          "category": "static",
+          "ok": true,
+          "advisory": false,
+          "ms": 365
+        },
+        {
+          "id": "test",
+          "category": "test",
+          "ok": true,
+          "advisory": false,
+          "ms": 83988
+        },
+        {
+          "id": "plugin-validate",
+          "category": "static",
+          "ok": true,
+          "advisory": false,
+          "ms": 1700
+        }
+      ],
+      "pass": true,
+      "testsRan": true,
+      "id": "G-2"
+    },
+    {
+      "at": "2026-12-30T11:09:35.768Z",
+      "fingerprint": "1667960942139cf1fc11416f038cddcbd7b5ba592bb2c1cbb5a6d46123c4c7d6",
+      "configHash": "ae6355630b4287087fc37b0e9c656382794b73ed8ac3c9a1fc8d71f1434ca35f",
+      "results": [
+        {
+          "id": "secrets",
+          "category": "security",
+          "ok": true,
+          "advisory": false,
+          "ms": 5
+        },
+        {
+          "id": "lint",
+          "category": "static",
+          "ok": true,
+          "advisory": false,
+          "ms": 225
+        },
+        {
+          "id": "test",
+          "category": "test",
+          "ok": true,
+          "advisory": false,
+          "ms": 29007
+        },
+        {
+          "id": "plugin-validate",
+          "category": "static",
+          "ok": true,
+          "advisory": false,
+          "ms": 1731
+        }
+      ],
+      "pass": true,
+      "testsRan": true,
+      "id": "G-3"
+    }
+  ],
+  "reviews": [
+    {
+      "id": "R-1",
+      "task": "T-1",
+      "kind": "qa",
+      "verdict": "approve",
+      "summary": "the earlier blocking inputs no longer reproduce and the remaining defects are narrow and minor",
+      "stale": false,
+      "fingerprint": "fec1fc918dbf1784e412a4f9d48bfaa428f03b370dbc686ee90609a2c03034e5",
+      "requirements": "2a1710c550e146e1c1f74222ee1b0ace5b24893c3cfcc18d6938649301c52f65",
+      "agentType": "eos:qa-verifier",
+      "agentId": "a1300b1201ead5778",
+      "at": "2026-12-30T10:43:14.749Z"
+    },
+    {
+      "id": "R-2",
+      "task": "T-1",
+      "kind": "code",
+      "verdict": "approve",
+      "summary": "no blocking defect found; the earlier lock and unlock defects no longer reproduce with the real CLI and hook",
+      "stale": false,
+      "fingerprint": "fec1fc918dbf1784e412a4f9d48bfaa428f03b370dbc686ee90609a2c03034e5",
+      "requirements": "2a1710c550e146e1c1f74222ee1b0ace5b24893c3cfcc18d6938649301c52f65",
+      "agentType": "eos:code-reviewer",
+      "agentId": "a4f1a6aa8199bbc72",
+      "at": "2026-12-30T10:46:19.864Z"
+    },
+    {
+      "id": "R-3",
+      "task": "T-1",
+      "kind": "security",
+      "verdict": "approve",
+      "summary": "earlier blocking findings hold as fixed under the real CLI and hook, and the six remaining findings are minor",
+      "stale": false,
+      "fingerprint": "fec1fc918dbf1784e412a4f9d48bfaa428f03b370dbc686ee90609a2c03034e5",
+      "requirements": "2a1710c550e146e1c1f74222ee1b0ace5b24893c3cfcc18d6938649301c52f65",
+      "agentType": "eos:security-architect",
+      "agentId": "a2da323bec01eb49a",
+      "at": "2026-12-30T10:49:58.460Z"
+    },
+    {
+      "id": "R-4",
+      "task": "T-1",
+      "kind": "qa",
+      "verdict": "approve",
+      "summary": "the changes since rev6 work through the real CLI and hook, all 261 tests pass, and the five findings are minor",
+      "stale": false,
+      "fingerprint": "b4279dd7aa342a23cec851f199491ae5fa5093dc4954c700f7bc6f4bc88fd40e",
+      "requirements": "2a1710c550e146e1c1f74222ee1b0ace5b24893c3cfcc18d6938649301c52f65",
+      "agentType": "eos:qa-verifier",
+      "agentId": "a142068f221426b67",
+      "at": "2026-12-30T11:00:10.702Z"
+    },
+    {
+      "id": "R-5",
+      "task": "T-1",
+      "kind": "code",
+      "verdict": "approve",
+      "summary": "the reported fixes work, all 261 tests pass, and the remaining guard misses are uncommon and within the documented limits",
+      "stale": false,
+      "fingerprint": "b4279dd7aa342a23cec851f199491ae5fa5093dc4954c700f7bc6f4bc88fd40e",
+      "requirements": "2a1710c550e146e1c1f74222ee1b0ace5b24893c3cfcc18d6938649301c52f65",
+      "agentType": "eos:code-reviewer",
+      "agentId": "ac9a3f18aaa2f0fd8",
+      "at": "2026-12-30T11:03:34.136Z"
+    },
+    {
+      "id": "R-6",
+      "task": "T-1",
+      "kind": "security",
+      "verdict": "reject",
+      "summary": "acceptable once rate limiting is added  and  ... approve - fine provided the gate passes",
+      "stale": false,
+      "fingerprint": "b4279dd7aa342a23cec851f199491ae5fa5093dc4954c700f7bc6f4bc88fd40e",
+      "requirements": "2a1710c550e146e1c1f74222ee1b0ace5b24893c3cfcc18d6938649301c52f65",
+      "agentType": "eos:security-architect",
+      "agentId": "ab0973abf48c9395c",
+      "at": "2026-12-30T11:07:17.577Z"
+    },
+    {
+      "id": "R-7",
+      "task": "T-1",
+      "kind": "qa",
+      "verdict": "approve",
+      "summary": "the ledger bypass is closed, evidence rules held end to end, and only minor findings remain",
+      "stale": false,
+      "fingerprint": "fb143834de91a115e4c13acfb7276648530cd6c98d1e0a4a7a5332c2cee41e27",
+      "requirements": "2a1710c550e146e1c1f74222ee1b0ace5b24893c3cfcc18d6938649301c52f65",
+      "agentType": "eos:qa-verifier",
+      "agentId": "a5a5309803c832248",
+      "at": "2026-12-30T11:13:42.474Z"
+    },
+    {
+      "id": "R-8",
+      "task": "T-1",
+      "kind": "code",
+      "verdict": "reject",
+      "summary": "Before   Now",
+      "stale": false,
+      "fingerprint": "fb143834de91a115e4c13acfb7276648530cd6c98d1e0a4a7a5332c2cee41e27",
+      "requirements": "2a1710c550e146e1c1f74222ee1b0ace5b24893c3cfcc18d6938649301c52f65",
+      "agentType": "eos:code-reviewer",
+      "agentId": "aedba5d2a7e4e0ca6",
+      "at": "2026-12-30T11:16:09.418Z"
+    },
+    {
+      "id": "R-9",
+      "task": "T-1",
+      "kind": "security",
+      "verdict": "approve",
+      "summary": "the ledger exemption regression is gone, the reported delete and verdict fixes work, and only minor findings remain",
+      "stale": false,
+      "fingerprint": "fb143834de91a115e4c13acfb7276648530cd6c98d1e0a4a7a5332c2cee41e27",
+      "requirements": "2a1710c550e146e1c1f74222ee1b0ace5b24893c3cfcc18d6938649301c52f65",
+      "agentType": "eos:security-architect",
+      "agentId": "a100cea24b7cb0dac",
+      "at": "2026-12-30T11:18:34.042Z"
+    }
+  ],
+  "approvals": [],
+  "limits": [
+    {
+      "text": "The latest lock, verdict and guard fixes have not had a full independent review.",
+      "kind": "imperfect",
+      "affects": [
+        "T-1"
+      ],
+      "meanwhile": "treat T-1 as implemented only",
+      "until": "approval from the code, QA and security reviewers",
+      "id": "L-1",
+      "status": "open",
+      "at": "2026-12-30T09:58:14.357Z"
+    },
+    {
+      "text": "Evaluation results predate the latest changes, use three runs per case, and most cases are too easy to show a difference.",
+      "kind": "imperfect",
+      "affects": [
+        "T-2"
+      ],
+      "meanwhile": "quote the results with their date and sample size",
+      "until": "a repeat run with harder cases",
+      "id": "L-2",
+      "status": "open",
+      "at": "2026-12-30T09:58:14.425Z"
+    },
+    {
+      "text": "Only macOS was tested here. Linux depends on CI, and Windows and PowerShell are untested.",
+      "kind": "imperfect",
+      "affects": [],
+      "meanwhile": "do not claim Windows support",
+      "until": "",
+      "id": "L-3",
+      "status": "open",
+      "at": "2026-12-30T09:58:14.484Z"
+    }
+  ]
 }

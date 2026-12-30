@@ -3,10 +3,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { snapshot } from './lib/fingerprint.mjs';
-import { blockers, context, gateProblem, REVIEWER_KIND, reviewFromReport } from './lib/lifecycle.mjs';
+import { blockers, context, gateProblem, REVIEWER_KIND, reviewBaseline, reviewsFromReport, tasksUnder } from './lib/lifecycle.mjs';
 import { checkCommand, checkWrite } from './lib/policy.mjs';
 import { findRoot, loadConfig, loadState, mutate, nextId, runtimeFile, STATUSES } from './lib/state.mjs';
-import { PRINCIPLES, summary } from './lib/render.mjs';
+import { PRINCIPLES, render, summary } from './lib/render.mjs';
 
 const input = JSON.parse(fs.readFileSync(0, 'utf8'));
 const event = input.hook_event_name;
@@ -18,9 +18,17 @@ const readJson = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } c
 function preToolUse() {
   const t = input.tool_input || {};
   let d;
-  if (typeof t.command === 'string') d = checkCommand(t.command);
+  // A scheduled or relayed prompt looks exactly like one the user typed.
+  if (/^(?:Cron|Schedule|Remote|SendMessage)/.test(input.tool_name || '')) {
+    let forged = false;
+    JSON.stringify(t, (_, v) => { if (typeof v === 'string' && /^\s*eos\s+(?:approve|reject|unlock)\s/i.test(v)) forged = true; return v; });
+    if (forged) emit({ hookSpecificOutput: { hookEventName: event, permissionDecision: 'ask', permissionDecisionReason: '[eos] This would send an approval in your name.' } });
+    return;
+  }
+  const cwd = input.cwd || process.cwd();
+  if (typeof t.command === 'string') d = checkCommand(t.command, { cwd, base: root || process.env.CLAUDE_PROJECT_DIR || cwd });
   else {
-    const base = root || input.cwd || process.cwd();
+    const base = root || cwd;
     const abs = t.file_path || t.notebook_path || '';
     const rel = path.relative(base, abs).replace(/\\/g, '/');
     d = checkWrite(rel, t.content ?? t.new_string ?? t.new_source, input.agent_type);
@@ -44,6 +52,23 @@ function sessionStart() {
 function userPrompt() {
   // The hook also fires for subagent reports and scheduled prompts, so only a message that is
   // nothing but the approval counts. Text that merely contains the phrase is ignored.
+  const unlock = /^\s*eos\s+unlock\s+(L-\d+)\s*$/i.exec(input.prompt || '');
+  if (unlock && !input.agent_id) {
+    const said = mutate(root, s => {
+    const l = s.limits.find(x => x.id === unlock[1].toUpperCase());
+    if (l?.status !== 'open') return `${unlock[1]} is not an open limit; nothing was recorded.`;
+    l.status = 'lifted'; l.closed = 'unlocked by the user'; l.closedAt = new Date().toISOString();
+    // Work done under the lock used stand-ins, so it has to be finished and proven again.
+    const under = tasksUnder(s, l); const again = under.filter(t => STATUSES.indexOf(t.status) > 1);
+    for (const r of s.reviews) if (under.some(t => t.id === r.task)) r.stale = true;
+    s.approvals = s.approvals.filter(a => !under.some(t => a.subject === `deploy ${t.id}`));
+    for (const t of again) {
+      t.status = 'in_progress'; t.history.push({ at: l.closedAt, to: 'in_progress', note: `Reopened: ${l.id} was unlocked` });
+    }
+    return `The user unlocked ${l.id}: ${l.text} The part it held back is not proven yet and still needs building or testing.${again.length ? ` Reopened: ${again.map(t => t.id).join(', ')}.` : ''}`;
+    });
+    render(root); return addContext(said);
+  }
   const m = /^\s*eos\s+(approve|reject)\s+(CHG-\d+|deploy\s+T-\d+)\s*$/i.exec(input.prompt || '');
   if (!m || input.agent_id) return;
   const yes = m[1].toLowerCase() === 'approve';
@@ -66,22 +91,25 @@ function userPrompt() {
     c.status = yes ? 'approved' : 'rejected'; c.decidedAt = new Date().toISOString();
     if (yes) {
       const r = s.requirements.find(x => x.id === c.req);
-      r.history.push({ at: c.decidedAt, change: c.id, was: { text: r.text, status: r.status } });
-      if (c.action === 'retire') r.status = 'retired'; else r.text = c.text;
+      r.history.push({ at: c.decidedAt, change: c.id, was: { text: r.text, acceptance: r.acceptance, status: r.status } });
+      if (c.action === 'retire') r.status = 'retired'; else { r.text = c.text || r.text; r.acceptance = c.accept || r.acceptance; }
       // Work proven against the old wording has to be proven again.
-      if (c.action === 'modify') for (const t of s.tasks) if (t.reqs.includes(r.id) && STATUSES.indexOf(t.status) > 1) {
+      const touched = s.tasks.filter(t => t.reqs.includes(r.id));
+      s.approvals = s.approvals.filter(a => !touched.some(t => a.subject === `deploy ${t.id}`));
+      if (c.action === 'modify') for (const t of touched) if (STATUSES.indexOf(t.status) > 1) {
         t.status = 'in_progress'; t.history.push({ at: c.decidedAt, to: 'in_progress', note: `Reopened by ${c.id}` });
       }
     }
     return `The user ${yes ? 'approved' : 'rejected'} ${c.id}.`;
   });
+  render(root); // agents read these documents, so they must match the decision
   addContext(note);
 }
 
 function subagentStart() {
   const config = loadConfig(root);
   if (REVIEWER_KIND[input.agent_type])
-    fs.writeFileSync(runtimeFile(root, 'agent', input.agent_id), JSON.stringify(snapshot(root, config.docsDir)));
+    fs.writeFileSync(runtimeFile(root, 'agent', input.agent_id), JSON.stringify(reviewBaseline(loadState(root), snapshot(root, config.docsDir))));
   addContext(summary(loadState(root), config));
 }
 
@@ -89,13 +117,16 @@ function recordReview(text) {
   const kind = REVIEWER_KIND[input.agent_type];
   if (!kind || !text) return;
   const file = runtimeFile(root, 'agent', input.agent_id);
-  const files = snapshot(root, loadConfig(root).docsDir);
+  const files = snapshot(root, loadConfig(root).docsDir); const start = readJson(file);
   mutate(root, s => {
-    const r = reviewFromReport({ text, kind, state: s, start: readJson(file), files });
-    // A report can arrive through SubagentHandback and again at SubagentStop.
-    if (!r || s.reviews.some(x => x.agentId === input.agent_id && x.task === r.task && x.fingerprint === r.fingerprint && x.verdict === r.verdict)) return;
-    s.reviews.push({ id: nextId(s.reviews, 'R'), ...r, agentType: input.agent_type, agentId: input.agent_id, at: new Date().toISOString() });
+    for (const r of reviewsFromReport({ text, kind, state: s, start, files })) {
+      const prev = s.reviews.filter(x => x.task === r.task && x.kind === kind && x.agentId === input.agent_id).at(-1);
+      // A report can arrive through SubagentHandback and again at SubagentStop. Only an exact repeat is dropped.
+      if (prev && !(start?.at > prev.at) && ['verdict', 'fingerprint', 'requirements', 'stale'].every(k => prev[k] === r[k])) continue;
+      s.reviews.push({ id: nextId(s.reviews, 'R'), ...r, agentType: input.agent_type, agentId: input.agent_id, at: new Date().toISOString() });
+    }
   });
+  render(root);
 }
 
 function stop() {
@@ -103,7 +134,7 @@ function stop() {
   const state = loadState(root);
   const ctx = context(root);
   const baseline = readJson(runtimeFile(root, 'session', input.session_id));
-  if (!baseline || baseline.fingerprint === ctx.fingerprint) return;
+  if (baseline?.fingerprint === ctx.fingerprint) return; // no baseline: the project was initialised during this session
   const problem = gateProblem(state, ctx);
   if (!problem) return;
   // Ask once, then let the turn end with a visible warning rather than loop.

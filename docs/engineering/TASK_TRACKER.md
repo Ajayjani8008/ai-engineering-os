@@ -3,5 +3,15 @@
 
 | ID | Task | Requirements | Depends on | Risk | Status | Required reviews |
 |---|---|---|---|---|---|---|
-| T-1 | Evidence ledger, guard and permission hooks | R-1, R-2, R-4 | - | high | implemented | code: pending<br>qa: pending<br>security: pending |
+| T-1 | Evidence ledger, guard and permission hooks | R-1, R-2, R-4 | - | high | tested | code: reject R-8<br>qa: approve R-7<br>security: approve R-9 |
 | T-2 | Agents, skills, principles and evaluation suite | R-3, R-4 | T-1 | standard | planned | code: pending<br>qa: pending |
+
+## Limits
+
+Locked: cannot be done until something changes. Imperfect: works, with a known weakness.
+
+| ID | Kind | Limit | Affects | Needs | Meanwhile | Status |
+|---|---|---|---|---|---|---|
+| L-1 | imperfect | The latest lock, verdict and guard fixes have not had a full independent review. | T-1 | approval from the code, QA and security reviewers | treat T-1 as implemented only | open |
+| L-2 | imperfect | Evaluation results predate the latest changes, use three runs per case, and most cases are too easy to show a difference. | T-2 | a repeat run with harder cases | quote the results with their date and sample size | open |
+| L-3 | imperfect | Only macOS was tested here. Linux depends on CI, and Windows and PowerShell are untested. | - | - | do not claim Windows support | open |

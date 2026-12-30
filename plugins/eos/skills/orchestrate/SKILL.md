@@ -40,6 +40,8 @@ In a project with an `.eos/` ledger, record requirements with testable acceptanc
 
 `node "${CLAUDE_PLUGIN_ROOT}/scripts/eos.mjs" help`
 
+Record what you cannot do or cannot fully prove as soon as you find it: `limit add` with `--kind locked` (needs something you do not have, such as a second machine or account) or `--kind imperfect` (works with a known weakness), and `--affects` for the requirements or tasks it touches. A lock is not a reason to stop. Do the `--meanwhile` work, choose tasks that are not locked, and never present a stand-in as the real thing.
+
 Without a ledger, suggest `/eos:init` once for multi-session or production work. Do not insist on it.
 
 Delegate when a specialist adds independence or parallel progress. Do the work yourself when explaining it would take longer than doing it.

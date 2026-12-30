@@ -6,7 +6,7 @@ import { digest, snapshot } from './fingerprint.mjs';
 import { findSecret } from './policy.mjs';
 import { loadConfig, mutate, nextId } from './state.mjs';
 
-export const configHash = config => crypto.createHash('sha256').update(JSON.stringify(config.gates) + JSON.stringify(config.secretAllowPaths)).digest('hex');
+export const configHash = config => crypto.createHash('sha256').update(JSON.stringify([config.gates, config.secretAllowPaths, config.docsDir])).digest('hex');
 
 /** Propose gates from what the project already has. Never invents a command that is not there. */
 export function detectGates(root) {

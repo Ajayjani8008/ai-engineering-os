@@ -47,6 +47,8 @@ The CLI (`eos.mjs help`), the hook events in `hooks.json`, and one line in revie
 
 - The ledger resists mistakes and shortcuts, not a determined attacker. Someone who can run arbitrary programs as you can rewrite it. For a hard boundary, use branch protection, CI and Claude Code permission rules.
 - The command guard matches patterns. A script that deletes data internally, or an obfuscated command, will pass.
+- Verdict lines are read by pattern. Unclear wording counts as a rejection, but a condition phrased in an unexpected way after "approve -" can still pass as an approval.
+- An approval typed by the user cannot be told apart from an identical scheduled or relayed message. The hook asks before Claude creates one, but cannot see messages created elsewhere.
 - Reviewers use the same underlying model as the implementer. Separate context and instructions catch many errors but share blind spots.
 - Agents know only what they are told, and skills run only when Claude chooses them. Only the short principles are always loaded.
 - Plugin agents cannot set permission modes, hooks or MCP servers. Claude Code ignores those fields, so role limits are enforced by the plugin's hook instead.
