@@ -61,6 +61,8 @@ Judge what comes back. An agent's report is a claim. When two disagree, settle i
 3. Then run `eos:code-reviewer`, and `eos:security-architect` for high-risk work. Those two can run in parallel. Do not edit code while a review is running.
 4. After fixing a rejection, use a fresh reviewer.
 
+Any edit to a task's files voids its reviews, so finish and check a task before its first review, and fix everything the reviewers found in one go. Leave minor findings in approved work as a recorded limit until those files change for another reason. A reviewer of work that was approved before is told which files changed since, so ask for a check of the changes, or for a full review when the change is broad.
+
 Never review your own work in place of a reviewer, and never edit the ledger to get past a refusal: the refusal is the information.
 
 ## 6. Report honestly

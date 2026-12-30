@@ -2,8 +2,8 @@
 // Single entry point for every plugin hook. Decisions live in lib/; this file only adapts input and output.
 import fs from 'node:fs';
 import path from 'node:path';
-import { snapshot } from './lib/fingerprint.mjs';
-import { blockers, context, gateProblem, REVIEWER_KIND, reviewBaseline, reviewsFromReport, tasksUnder } from './lib/lifecycle.mjs';
+import { inScope, snapshot } from './lib/fingerprint.mjs';
+import { askAgain, blockers, changedSinceApproval, context, gateProblem, outdated, reviewBaseline, REVIEWER_KIND, reviewsFromReport, tasksUnder } from './lib/lifecycle.mjs';
 import { checkCommand, checkWrite } from './lib/policy.mjs';
 import { findRoot, loadConfig, loadState, mutate, nextId, runtimeFile, STATUSES } from './lib/state.mjs';
 import { PRINCIPLES, render, summary } from './lib/render.mjs';
@@ -45,8 +45,9 @@ function sessionStart() {
   }
   const file = runtimeFile(root, 'session', input.session_id);
   // Keep the first baseline: this event also fires after compaction, when work is already under way.
-  if (!fs.existsSync(file)) fs.writeFileSync(file, JSON.stringify({ fingerprint: context(root).fingerprint }));
-  addContext(`${PRINCIPLES}\n\n${summary(loadState(root), loadConfig(root))}`);
+  const ctx = context(root); const state = loadState(root);
+  if (!fs.existsSync(file)) fs.writeFileSync(file, JSON.stringify({ fingerprint: ctx.fingerprint }));
+  addContext(`${PRINCIPLES}\n\n${summary(state, ctx.config, outdated(state, ctx))}`);
 }
 
 function userPrompt() {
@@ -107,26 +108,50 @@ function userPrompt() {
 }
 
 function subagentStart() {
-  const config = loadConfig(root);
-  if (REVIEWER_KIND[input.agent_type])
-    fs.writeFileSync(runtimeFile(root, 'agent', input.agent_id), JSON.stringify(reviewBaseline(loadState(root), snapshot(root, config.docsDir))));
-  addContext(summary(loadState(root), config));
+  const config = loadConfig(root); const state = loadState(root); const kind = REVIEWER_KIND[input.agent_type];
+  if (!kind) return addContext(summary(state, config));
+  const files = snapshot(root, config.docsDir);
+  fs.writeFileSync(runtimeFile(root, 'agent', input.agent_id), JSON.stringify(reviewBaseline(state, files)));
+  const changed = changedSinceApproval(state, kind, files, id => readJson(runtimeFile(root, 'approved', id)));
+  addContext(summary(state, config) + (changed.length ? `\n\nALREADY APPROVED EXCEPT FOR THESE CHANGES. An independent ${kind} reviewer approved each task below before these files changed. Unless you were asked for a full review, check the changed files, everything that calls or depends on them, and whether the requirement still holds; do not repeat the rest. Your verdict still covers the whole task, so widen the review as soon as a change looks risky. If the old version was committed, "git cat-file -p HASH" shows it.\n${changed.join('\n')}` : ''));
 }
 
+/** Records the verdicts in a report. Returns why the report is unclear, if it is. */
 function recordReview(text) {
   const kind = REVIEWER_KIND[input.agent_type];
-  if (!kind || !text) return;
+  if (!kind || !text) return [];
   const file = runtimeFile(root, 'agent', input.agent_id);
   const files = snapshot(root, loadConfig(root).docsDir); const start = readJson(file);
-  mutate(root, s => {
-    for (const r of reviewsFromReport({ text, kind, state: s, start, files })) {
+  const { unclear, approved } = mutate(root, s => {
+    const found = reviewsFromReport({ text, kind, state: s, start, files }); const approved = [];
+    for (const r of found.reviews) {
       const prev = s.reviews.filter(x => x.task === r.task && x.kind === kind && x.agentId === input.agent_id).at(-1);
       // A report can arrive through SubagentHandback and again at SubagentStop. Only an exact repeat is dropped.
-      if (prev && !(start?.at > prev.at) && ['verdict', 'fingerprint', 'requirements', 'stale'].every(k => prev[k] === r[k])) continue;
-      s.reviews.push({ id: nextId(s.reviews, 'R'), ...r, agentType: input.agent_type, agentId: input.agent_id, at: new Date().toISOString() });
+      if (prev && !(start?.at > prev.at) && ['verdict', 'summary', 'fingerprint', 'requirements', 'stale'].every(k => prev[k] === r[k])) continue;
+      const id = nextId(s.reviews, 'R');
+      s.reviews.push({ id, ...r, agentType: input.agent_type, agentId: input.agent_id, at: new Date().toISOString() });
+      if (r.verdict === 'approve' && !r.stale) approved.push([id, s.tasks.find(t => t.id === r.task).scope]);
     }
+    return { unclear: found.unclear, approved };
   });
+  // Only names and hashes, so that the next reviewer can be told what changed. Losing them costs a full review and nothing else.
+  for (const [id, scope] of approved) fs.writeFileSync(runtimeFile(root, 'approved', id), JSON.stringify(Object.fromEntries(Object.entries(files).filter(([p]) => inScope(p, scope)))));
   render(root);
+  return unclear;
+}
+
+/** The report may already have been handed over by the SubagentHandback tool, so its outcome is remembered until the agent stops. */
+function reviewReport(text) {
+  const kind = REVIEWER_KIND[input.agent_type]; if (!kind) return;
+  const file = runtimeFile(root, 'agent', input.agent_id); const before = readJson(file);
+  let unclear = recordReview(text);
+  if (event === 'PostToolUse') { if (before) fs.writeFileSync(file, JSON.stringify({ ...before, handed: unclear })); }
+  // After a clean handover the last message is only a sign-off, and after an unclear one it may be the correction.
+  else if (before?.handed && !/EOS-VERDICT/i.test(text ?? '')) unclear = before.handed;
+  // Ask once. An answer that is still unclear stays a rejection.
+  if (!unclear.length || (event === 'SubagentStop' && (input.stop_hook_active || before?.asked))) return;
+  if (event === 'SubagentStop' && before) fs.writeFileSync(file, JSON.stringify({ ...before, asked: true }));
+  emit({ decision: 'block', reason: askAgain(unclear) });
 }
 
 function stop() {
@@ -148,8 +173,8 @@ const handlers = {
   SessionStart: sessionStart,
   ...(root && {
     UserPromptSubmit: userPrompt, SubagentStart: subagentStart, Stop: stop,
-    SubagentStop: () => recordReview(input.last_assistant_message),
-    PostToolUse: () => recordReview(input.tool_input?.message),
+    SubagentStop: () => reviewReport(input.last_assistant_message),
+    PostToolUse: () => reviewReport(input.tool_input?.message),
   }),
 };
 handlers[event]?.();

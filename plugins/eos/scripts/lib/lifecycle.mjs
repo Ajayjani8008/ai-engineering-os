@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { digest, DOCS, snapshot } from './fingerprint.mjs';
+import { digest, DOCS, inScope, snapshot } from './fingerprint.mjs';
 import { configHash } from './gates.mjs';
 import { isTestPath } from './policy.mjs';
 import { getById, loadConfig, STATUSES } from './state.mjs';
@@ -50,6 +50,16 @@ export function reviewProblems(state, task, ctx) {
     if (!r.requirements) return [`${kind} review ${r.id} was recorded by an earlier eos version, which did not store the requirement wording. Review again.`];
     if (r.requirements !== reqs) return [`${kind} review ${r.id} covers an older version of the requirements.`];
     return [];
+  });
+}
+
+/** Tasks whose recorded approvals no longer prove the current code. Their status alone would still look finished. */
+export function outdated(state, ctx) {
+  return state.tasks.flatMap(t => {
+    const finished = STATUSES.indexOf(t.status) >= STATUSES.indexOf('reviewed');
+    // Before "reviewed", missing and rejected reviews are ordinary open work. Only an approval that stopped counting is news.
+    const problems = reviewProblems(state, t, ctx).filter(p => finished || !/^Missing| rejected the work: /.test(p));
+    return problems.length ? [`${t.id} [${t.status}]: ${problems.join(' ')}`] : [];
   });
 }
 
@@ -128,33 +138,104 @@ export const reviewBaseline = (state, files) => ({
 });
 
 const CONDITION = /^\W*(?:once|if|provided|providing|assuming|but|pending|subject\s+to|with\s+changes|conditional\w*|as\s+long\s+as|unless|except|until|needs?(?!\s+no\b)|requires?(?!\s+no\b)|must)\b|\bonly\s+(?:if|once|after|when)\b|\b(?:if|after|when|until|once)\s+(?:the|this|that|it|they|these|those|all|both)\b.*\b(?:fixed|resolved|addressed|corrected)\b|\bmust\s+(?:be\s+)?fix|\b(?:has|have|needs?)\s+to\s+be\s+fixed\b|\bmust\b.*\bbefore\b|\bfix\b.*\bbefore\b|\b(?:acceptable|fine|good|ok|okay|safe|sound)\s+(?:once|provided|if|when|after|assuming)\b/i;
+const REFUSAL = /\b(?:not|isn['’]?t|never|hardly)\s+(?:\w+\s+)?(?:safe|ready|correct|acceptable|complete|done|working|verified|approved?)\b|\b(?:do|should|must|can)\s*(?:not|n['’]t)\s+(?:be\s+)?(?:ship|merge|release|deploy|use|approve)\w*|^\W*unsafe\b|\b(?:is|are|still|remains?|be)\s+unsafe\b/i;
+const VERDICT_FORM = 'EOS-VERDICT: {"task":"T-1","verdict":"approve or reject","blocking":["each defect that must be fixed first"],"basis":"one sentence"}';
+const taskId = x => (/^T-?\d+$/i.test(x) ? `T-${Number(x.replace(/^T-?/i, ''))}` : null);
 
-/** Turn a reviewer's final report into evidence, one entry per task it names. Anything but a plain "approve" is a rejection. */
-export function reviewsFromReport({ text, kind, state, start, files }) {
-  const last = new Map();
-  for (const line of String(text).split(/\r\n|\r|\n/)) {
-    const body = /EOS-VERDICT(.*)$/i.exec(line)?.[1];
-    if (body === undefined) continue;
-    const [, head, summary = ''] = /^(.*?)(?:\s[-–—]+\s(.*))?$/.exec(body.replace(/[*_`|]+/g, ' ').trimEnd());
-    let ids = (head.match(/\bT-?\d+\b/gi) ?? body.match(/\bT-?\d+\b/gi) ?? []).map(x => `T-${Number(x.replace(/^T-?/i, ''))}`);
-    // A rejection that names no task holds back everything waiting for review.
-    if (!/\bT-?\d/i.test(head) && /^[\s>*_`#-]*EOS-VERDICT\W+reject/i.test(line)) ids = state.tasks.filter(t => ['implemented', 'tested', 'reviewed', 'production_ready'].includes(t.status)).map(t => t.id);
-    // Conditions, lists and unusual wording all fall through to reject: nothing unclear may count as approval.
-    const plain = /^[\s>*_`#-]*EOS-VERDICT/i.test(line) && /^\W*T-\d+[\s:]+approve[\s.!]*$/i.test(head) && !CONDITION.test(summary);
-    const verdict = plain ? 'approve' : 'reject';
-    // Within one report a rejection stands, whatever is said about a later approval.
-    for (const id of ids) if (verdict === 'reject' || last.get(id)?.verdict !== 'reject') last.set(id, { verdict, summary: (summary || head).trim() });
+/** Reviewers may spread the JSON over several lines or put it below a heading. Bring each verdict onto one line. */
+function onOneLine(text) {
+  let out = ''; let rest = text;
+  for (let m; (m = /EOS-VERDICT[^\w{]*(?:json\s*)?\{/i.exec(rest));) {
+    const from = m.index + m[0].length - 1; let depth = 0; let quoted = false; let end = -1;
+    for (let i = from; i < rest.length && end < 0; i++) {
+      const c = rest[i];
+      if (quoted) { if (c === '\\') i++; else if (c === '"') quoted = false; } else if (c === '"') quoted = true; else if (c === '{') depth++; else if (c === '}' && --depth === 0) end = i + 1;
+    }
+    // Never closed: leave it as written, and it is treated as unclear.
+    if (end < 0) { out += rest.slice(0, from + 1); rest = rest.slice(from + 1); continue; }
+    out += `${rest.slice(0, m.index)}EOS-VERDICT: ${rest.slice(from, end).replace(/\s*[\r\n]\s*/g, ' ')}`; rest = rest.slice(end);
   }
-  return [...last].flatMap(([id, { verdict, summary }]) => {
+  return out + rest;
+}
+
+/** One verdict line. `problem` says why it cannot count as written; null means that this is not a verdict line at all. */
+function readVerdict(line) {
+  const m = /^[\s>*_`#-]*EOS-VERDICT\W*?(\{.*\})[\s*_`]*$/i.exec(line);
+  if (!m) return null;
+  let v; try { v = JSON.parse(m[1]); } catch { return null; }
+  const id = taskId(String(v.task ?? ''));
+  if (!id) return null;
+  const blocking = Array.isArray(v.blocking) ? v.blocking.map(String).filter(x => x.trim()) : null;
+  const basis = String(v.basis ?? '').trim();
+  if (v.verdict === 'reject') return { id, verdict: 'reject', summary: [blocking?.join('; '), basis].filter(Boolean).join(' - ') };
+  const problem = v.verdict !== 'approve' ? `"verdict" for ${id} must be "approve" or "reject"`
+    : !blocking ? `"blocking" for ${id} must be a list; it is empty when nothing blocks`
+      : blocking.length ? `${id} is approved, yet "blocking" lists: ${blocking.join('; ')}`
+        : !basis ? `"basis" for ${id} is empty`
+          : CONDITION.test(basis) || REFUSAL.test(basis) ? `the basis for approving ${id} reads like a condition or a refusal: "${basis}"` : null;
+  return { id, verdict: problem ? 'reject' : 'approve', summary: problem ? `Unclear verdict: ${problem}` : basis, problem };
+}
+
+/**
+ * Turn a reviewer's final report into evidence, one entry per task it names. Anything unclear is recorded as a rejection, and
+ * `unclear` explains it, so the same reviewer can correct the line without a new review.
+ */
+export function reviewsFromReport({ text, kind, state, start, files }) {
+  const last = new Map(); const unclear = [];
+  const lines = onOneLine(String(text)).split(/\r\n|\r|\n/).filter(line => /EOS-VERDICT/i.test(line));
+  const said = lines.map(readVerdict);
+  for (const v of said.filter(Boolean)) {
+    const was = last.get(v.id);
+    if (was && was.verdict !== v.verdict) unclear.push(`the report both approves and rejects ${v.id}`);
+    else if (v.problem) unclear.push(v.problem);
+    if (was?.verdict !== 'reject') last.set(v.id, v); // within one report a rejection stands
+  }
+  // Lines in another form, judged for each task they name.
+  const proper = new Set(last.keys());
+  lines.forEach((line, i) => {
+    if (said[i]) return;
+    const stated = /^[\s>*_`#-]*EOS-VERDICT/i.test(line); const rejects = /\breject/i.test(line);
+    const broken = stated && /\{/.test(line); // meant as a verdict, but not readable
+    // Reports quote earlier verdicts. A quote says nothing new about a task that has a proper verdict here.
+    if (!stated && proper.size && !rejects) return;
+    let ids = [...new Set((line.match(/\bT-?\d+\b/gi) ?? []).map(taskId))];
+    if (ids.length) { ids = ids.filter(id => broken || !proper.has(id)); if (!ids.length) return; }
+    // A rejection that names no task holds back everything waiting for review. Anything else without a task is only asked about.
+    else if (stated && /^\W*EOS-VERDICT\W+reject|"verdict"\s*:\s*"reject/i.test(line)) ids = state.tasks.filter(t => !proper.has(t.id) && ['implemented', 'tested', 'reviewed', 'production_ready'].includes(t.status)).map(t => t.id);
+    else if (!stated || (proper.size && !broken)) return;
+    unclear.push('the verdict is not in the required form');
+    for (const id of ids) if (last.get(id)?.verdict !== 'reject') last.set(id, { verdict: 'reject', summary: `Unclear verdict: ${line.trim()}` });
+  });
+  // A forgotten line would waste the whole review.
+  if (!lines.length && /\bT-\d+\b/.test(text)) unclear.push('the verdict line is missing');
+  const reviews = [...last].flatMap(([id, { verdict, summary }]) => {
     const task = state.tasks.find(t => t.id === id);
     if (!task) return [];
     const seen = start?.tasks?.[id];
     const requirements = requirementsHash(state, task);
     const opts = { scope: task.scope, ignore: kind === 'qa' ? isTestPath : undefined }; // QA is expected to add tests
     return [{
-      task: id, kind, verdict, summary: summary.slice(0, 300),
+      task: id, kind, verdict, summary: summary.slice(0, 1500),
       stale: !seen || state.limits.some(l => l.kind === 'locked' && l.closedAt > start.at && tasksUnder(state, l).includes(task)) || seen.requirements !== requirements || JSON.stringify(seen.scope) !== JSON.stringify(task.scope) || digest(start.files, opts) !== digest(files, opts),
       fingerprint: digest(files, { scope: task.scope }), requirements,
     }];
+  });
+  return { reviews, unclear: [...new Set(unclear)] };
+}
+
+export const askAgain = unclear => `Your verdict cannot be counted: ${unclear.join('; ')}. Repeat your complete final report, because only your last message is passed on, and end it with exactly one line per reviewed task in this form:\n\n${VERDICT_FORM}\n\nKeep "blocking" empty to approve. Do not approve to satisfy this request: if anything must change first, reject and list it. If you were not asked to review a task by id, repeat the report without the line.`;
+
+/** What changed since the last approval of this kind, for tasks that need a new one. `kept(id)` returns the files as they were then. */
+export function changedSinceApproval(state, kind, files, kept) {
+  return state.tasks.flatMap(task => {
+    const r = state.reviews.filter(x => x.task === task.id && x.kind === kind && x.verdict === 'approve' && !x.stale).at(-1);
+    if (!r || r.requirements !== requirementsHash(state, task) || r.fingerprint === digest(files, { scope: task.scope })) return [];
+    const before = kept(r.id);
+    // The copy is only scratch. It counts when it is exactly what the review covered.
+    if (!before || digest(before) !== r.fingerprint) return [];
+    const names = Object.keys({ ...before, ...files }).filter(p => before[p] !== files[p] && (p in before || inScope(p, task.scope))).sort();
+    return [`- ${task.id}, since ${kind} approval ${r.id}: ${names.length} changed file(s): ${names.slice(0, 30).map(p => (!(p in before) ? `${p} (new)` : !(p in files) ? `${p} (deleted)` : `${p} (was ${before[p]})`)).join(', ')}${names.length > 30 ? ', and more' : ''}`,
+      ...state.reviews.slice(state.reviews.indexOf(r) + 1).filter(x => x.task === task.id && x.kind === kind && x.verdict === 'reject')
+        .map(x => `  - REJECTED SINCE in ${x.id}, wherever the defect is, so confirm for yourself that it is fixed: ${x.summary.replace(/\s+/g, ' ')}`)];
   });
 }

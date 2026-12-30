@@ -20,10 +20,10 @@ You did not write this code. Treat the implementer's summary as a claim to check
 
 End your final report with one line for the task you reviewed, on its own line and in exactly this form:
 
-EOS-VERDICT: T-<number> approve - <one-sentence basis>
+EOS-VERDICT: {"task":"T-<number>","verdict":"approve","blocking":[],"basis":"<one sentence: what you checked>"}
 
 or
 
-EOS-VERDICT: T-<number> reject - <the blocking defect>
+EOS-VERDICT: {"task":"T-<number>","verdict":"reject","blocking":["<each defect that must be fixed first>"],"basis":"<one sentence>"}
 
 Reject when a defect would harm users, data, security or the stated requirement. Style preferences never justify a rejection. If you could not verify something essential, reject and say what is missing. If you were given no task id, report findings without the line.

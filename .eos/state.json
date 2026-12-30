@@ -57,7 +57,7 @@
         "plugins/eos/hooks",
         "tests"
       ],
-      "status": "reviewed",
+      "status": "tested",
       "history": [
         {
           "at": "2026-12-30T08:22:06.445Z",
@@ -86,6 +86,24 @@
           "to": "reviewed",
           "note": "Fresh independent code review approved T-1 with minor findings only; QA and security approvals already recorded for the current code",
           "fingerprint": "1667960942139cf1fc11416f038cddcbd7b5ba592bb2c1cbb5a6d46123c4c7d6"
+        },
+        {
+          "at": "2026-12-30T13:12:36.683Z",
+          "to": "in_progress",
+          "note": "Structured verdicts, changed files for repeat reviews, outdated proof, guard gaps, ledger lock",
+          "fingerprint": "0f5bfd86a1a68204786411c5ee6e7e85a99067f1faf767e4d937f9893134b2ee"
+        },
+        {
+          "at": "2026-12-30T13:12:36.775Z",
+          "to": "implemented",
+          "note": "Built and self-checked; live check passed",
+          "fingerprint": "0f5bfd86a1a68204786411c5ee6e7e85a99067f1faf767e4d937f9893134b2ee"
+        },
+        {
+          "at": "2026-12-30T13:13:15.495Z",
+          "to": "tested",
+          "note": "Gates passed",
+          "fingerprint": "0f5bfd86a1a68204786411c5ee6e7e85a99067f1faf767e4d937f9893134b2ee"
         }
       ]
     },
@@ -229,6 +247,82 @@
       "pass": true,
       "testsRan": true,
       "id": "G-3"
+    },
+    {
+      "at": "2026-12-30T13:13:15.391Z",
+      "fingerprint": "0f5bfd86a1a68204786411c5ee6e7e85a99067f1faf767e4d937f9893134b2ee",
+      "configHash": "ae6355630b4287087fc37b0e9c656382794b73ed8ac3c9a1fc8d71f1434ca35f",
+      "results": [
+        {
+          "id": "secrets",
+          "category": "security",
+          "ok": true,
+          "advisory": false,
+          "ms": 11
+        },
+        {
+          "id": "lint",
+          "category": "static",
+          "ok": true,
+          "advisory": false,
+          "ms": 206
+        },
+        {
+          "id": "test",
+          "category": "test",
+          "ok": true,
+          "advisory": false,
+          "ms": 36764
+        },
+        {
+          "id": "plugin-validate",
+          "category": "static",
+          "ok": true,
+          "advisory": false,
+          "ms": 1493
+        }
+      ],
+      "pass": true,
+      "testsRan": true,
+      "id": "G-4"
+    },
+    {
+      "at": "2026-12-30T13:27:12.587Z",
+      "fingerprint": "20e45b1adb0bb680ac68d1f6dd9f2ed2127103d2b21a7fc7deeb83af99a54471",
+      "configHash": "ae6355630b4287087fc37b0e9c656382794b73ed8ac3c9a1fc8d71f1434ca35f",
+      "results": [
+        {
+          "id": "secrets",
+          "category": "security",
+          "ok": true,
+          "advisory": false,
+          "ms": 9
+        },
+        {
+          "id": "lint",
+          "category": "static",
+          "ok": true,
+          "advisory": false,
+          "ms": 230
+        },
+        {
+          "id": "test",
+          "category": "test",
+          "ok": true,
+          "advisory": false,
+          "ms": 45020
+        },
+        {
+          "id": "plugin-validate",
+          "category": "static",
+          "ok": true,
+          "advisory": false,
+          "ms": 1458
+        }
+      ],
+      "pass": true,
+      "testsRan": true,
+      "id": "G-5"
     }
   ],
   "reviews": [
@@ -361,6 +455,84 @@
       "agentType": "eos:code-reviewer",
       "agentId": "a2f4ca271e2b29379",
       "at": "2026-12-30T11:22:11.447Z"
+    },
+    {
+      "id": "R-11",
+      "task": "T-1",
+      "kind": "qa",
+      "verdict": "reject",
+      "summary": "changedSinceApproval ignores a newer rejection, so the next reviewer is told the task is already approved and not to repeat the rest while a known defect is still open; A verdict line without a task id on the same line rejects every other implemented-to-production_ready task, and the reviewer's corr",
+      "stale": false,
+      "fingerprint": "eec7595d4649755e76d05137d99a385a5213521f25f8647634e8f4808beb358c",
+      "requirements": "2a1710c550e146e1c1f74222ee1b0ace5b24893c3cfcc18d6938649301c52f65",
+      "agentType": "eos:qa-verifier",
+      "agentId": "aa8f3741a0396748f",
+      "at": "2026-12-30T13:17:21.102Z"
+    },
+    {
+      "id": "R-12",
+      "task": "T-1",
+      "kind": "code",
+      "verdict": "reject",
+      "summary": "lifecycle.mjs reviewsFromReport: an unclear verdict line that names no task records rejections on every implemented-or-later task, and the reviewer's correction does not clear them, so valid proof on unrelated tasks is voided; lifecycle.mjs reviewsFromReport: a malformed JSON rejection is silently d",
+      "stale": false,
+      "fingerprint": "eec7595d4649755e76d05137d99a385a5213521f25f8647634e8f4808beb358c",
+      "requirements": "2a1710c550e146e1c1f74222ee1b0ace5b24893c3cfcc18d6938649301c52f65",
+      "agentType": "eos:code-reviewer",
+      "agentId": "ac21bef788bf1944a",
+      "at": "2026-12-30T13:20:01.713Z"
+    },
+    {
+      "id": "R-13",
+      "task": "T-1",
+      "kind": "security",
+      "verdict": "reject",
+      "summary": "changedSinceApproval in lifecycle.mjs tells the next reviewer the code is already approved and omits a later rejection, so a known defect in an unchanged file can be approved; reviewsFromReport in lifecycle.mjs silently drops a badly formed rejection of one task when the same report has a proper ver",
+      "stale": false,
+      "fingerprint": "eec7595d4649755e76d05137d99a385a5213521f25f8647634e8f4808beb358c",
+      "requirements": "2a1710c550e146e1c1f74222ee1b0ace5b24893c3cfcc18d6938649301c52f65",
+      "agentType": "eos:security-architect",
+      "agentId": "adb75235e6786299e",
+      "at": "2026-12-30T13:20:49.572Z"
+    },
+    {
+      "id": "R-14",
+      "task": "T-1",
+      "kind": "qa",
+      "verdict": "reject",
+      "summary": "lifecycle.mjs onOneLine/reviewsFromReport: a malformed multi-line rejection whose JSON never closes is not recorded as a rejection; beside another proper verdict line it is dropped without asking the reviewer, so a rejected task is recorded as approved or keeps an earlier approval and advances to reviewed - Ran the full tests, lint and validation, undid each claimed fix to test its regression test, and probed the guard, verdict parsing and review flow end to end.",
+      "stale": false,
+      "fingerprint": "df915b9ec43d511d9ad4c8b94059845d8486d73048c4855c248e781f7f5813e8",
+      "requirements": "2a1710c550e146e1c1f74222ee1b0ace5b24893c3cfcc18d6938649301c52f65",
+      "agentType": "eos:qa-verifier",
+      "agentId": "a99492a5b17e43e09",
+      "at": "2026-12-30T13:33:34.347Z"
+    },
+    {
+      "id": "R-15",
+      "task": "T-1",
+      "kind": "security",
+      "verdict": "reject",
+      "summary": "A rejection is silently lost, with no record and no question to the reviewer, when its JSON verdict names an unknown task id, or when prose separates the EOS-VERDICT heading from the JSON in a report that also holds a proper verdict for another task (lifecycle.mjs, reviewsFromReport and onOneLine); Recursive deletion passes the guard when the shell has an option with a separate value or a long option, for example xargs bash -euo pipefail -c 'rm -rf \"$@\"' _ and bash -euo pipefail -c 'rm -rf ~' (policy.mjs, deletesInput and parse) - Read the changes since 92e5cab, ran the review, lock and policy tests (279 passed), and probed the guard and verdict parser directly, which reproduced both defects.",
+      "stale": false,
+      "fingerprint": "df915b9ec43d511d9ad4c8b94059845d8486d73048c4855c248e781f7f5813e8",
+      "requirements": "2a1710c550e146e1c1f74222ee1b0ace5b24893c3cfcc18d6938649301c52f65",
+      "agentType": "eos:security-architect",
+      "agentId": "a8667d848c8cd9b55",
+      "at": "2026-12-30T13:37:17.344Z"
+    },
+    {
+      "id": "R-16",
+      "task": "T-2",
+      "kind": "security",
+      "verdict": "reject",
+      "summary": "Unclear verdict: - **Route 2, prose between heading and JSON, in a report covering several tasks.** `## EOS-VERDICT`, then `Here it is:`, then the T-1 rejection JSON, then a proper T-2 approval. Only T-2 is recorded, and nothing is asked.",
+      "stale": false,
+      "fingerprint": "f8a6cc70733469b0ab8c60db46c7a0323d1dd7b069eb813a87df49828e4cd630",
+      "requirements": "1680fd5f2ce47a1fe75050350d335fadc53a46debea9e4ac52383cce19006d7a",
+      "agentType": "eos:security-architect",
+      "agentId": "a8667d848c8cd9b55",
+      "at": "2026-12-30T13:37:17.344Z"
     }
   ],
   "approvals": [],
@@ -422,8 +594,10 @@
       "meanwhile": "read the reason next to each approval, and tell reviewers to write the verdict only on the last line",
       "until": "verdicts are returned as structured data instead of text",
       "id": "L-5",
-      "status": "open",
-      "at": "2026-12-30T11:22:48.443Z"
+      "status": "resolved",
+      "at": "2026-12-30T11:22:48.443Z",
+      "closed": "Verdicts are a JSON line with a list of blocking defects; unclear ones are rejected and corrected by the same reviewer. Proven in tests/reviews.test.mjs and tests/live/e2e.sh",
+      "closedAt": "2026-12-30T13:12:36.448Z"
     },
     {
       "text": "The command guard misses some rare forms, such as rm -rf dist \"$@\" and xargs rm -rf < list.",
@@ -434,8 +608,10 @@
       "meanwhile": "treat the guard as a safety aid, and keep Claude Code permission rules on",
       "until": "",
       "id": "L-6",
-      "status": "open",
-      "at": "2026-12-30T11:22:48.506Z"
+      "status": "resolved",
+      "at": "2026-12-30T11:22:48.506Z",
+      "closed": "Script arguments, xargs input and targets after a redirection are now checked, with cases in tests/policy.test.mjs. The guard still matches patterns, see ARCHITECTURE.md, Limits",
+      "closedAt": "2026-12-30T13:12:36.513Z"
     },
     {
       "text": "After a crash, two processes could both clear the same abandoned ledger lock and lose one update. Found by reading the code, not reproduced.",
@@ -446,8 +622,10 @@
       "meanwhile": "check the status after a crash",
       "until": "a test that reproduces it, then a fix",
       "id": "L-7",
-      "status": "open",
-      "at": "2026-12-30T11:22:48.569Z"
+      "status": "resolved",
+      "at": "2026-12-30T11:22:48.569Z",
+      "closed": "Reproduced (17 of 320 updates lost), fixed, and 0 of 320 lost afterwards. tests/lock.test.mjs fails on the old code",
+      "closedAt": "2026-12-30T13:12:36.578Z"
     }
   ]
 }

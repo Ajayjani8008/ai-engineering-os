@@ -7,6 +7,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const S = fileURLToPath(new URL('../../plugins/eos/scripts/', import.meta.url));
+/** A verdict line in the required form. */
+export const line = (verdict, { task = 'T-1', blocking = verdict === 'reject' ? ['x breaks'] : [], basis = 'checked' } = {}) => `EOS-VERDICT: ${JSON.stringify({ task, verdict, blocking, basis })}`;
 export function project({ git = true } = {}) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'eos-')));
   const write = (f, t) => { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), t); };
@@ -25,9 +27,9 @@ export function project({ git = true } = {}) {
     review: (type, verdict, { id = type + Math.random(), task = 'T-1', during, via, report } = {}) => {
       const a = { agent_type: `eos:${type}`, agent_id: id };
       p.hook('SubagentStart', a); during?.();
-      const text = report ?? `Findings...\n\nEOS-VERDICT: ${task} ${verdict} - checked`;
+      const text = report ?? `Findings...\n\n${line(verdict, { task })}`;
       if (via === 'handback') p.hook('PostToolUse', { ...a, tool_name: 'SubagentHandback', tool_input: { message: text } });
-      p.hook('SubagentStop', { ...a, last_assistant_message: via === 'handback' ? 'done' : text });
+      return p.hook('SubagentStop', { ...a, last_assistant_message: via === 'handback' ? 'done' : text });
     },
   };
   return p;

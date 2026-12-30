@@ -41,6 +41,7 @@ function dropHeredocs(command) {
 
 // Programs that only run another program. Their own options are skipped with them.
 const LAUNCHERS = [
+  /^(?:\d*|&)(?:>\||>{1,2}|<)\s*&?[^\s<>]+\s+/, // a redirection may come first
   /^\w+=(?:"[^"]*"|'[^']*'|\S*)\s+/, /^(?:env|command|exec|builtin|nohup|time|then|do|else|if|while|until|!|\{)\s+(?:-\w+\s+)*/,
   /^(?:sudo|doas)\s+(?:(?:-[ugphCDRT]|--(?:user|group))[ =]\S+\s+|-\S+\s+)*/, /^(?:nice|ionice|stdbuf|setsid)\s+(?:-\S+\s+(?:\d+\s+)?)*/,
   /^(?:g?timeout)\s+(?:(?:-[ks]\s+\S+|-\S+)\s+)*\S+\s+/, /^xargs\s+(?:(?:-[InPLsd]\s*\S+|-\S+)\s+)*/,
@@ -48,13 +49,22 @@ const LAUNCHERS = [
   /^kubectl\b.*?\sexec\s.*?\s--\s+/,
   /^(?:docker|podman)\s+(?:compose\s+(?:-\S+\s+\S+\s+)*)?exec\s+(?:(?:-[uwe]|--(?:user|workdir|env))[ =]\S+\s+|-\S+\s+)*\S+\s+/,
 ];
-function unwrap(s) {
+function unwrap(s, stopAt) {
   for (;;) {
-    s = s.replace(/^[^\s"'=]*\/(?=[\w.@-]+(?:\s|$))/, ''); // ./node_modules/.bin/vercel, /bin/rm
+    s = s.replace(/^[^\s"'=<>]*\/(?=[\w.@-]+(?:\s|$))/, ''); // ./node_modules/.bin/vercel, /bin/rm
+    if (stopAt?.test(s)) return s;
     const re = LAUNCHERS.find(r => r.test(s));
     if (!re) return s.replace(/^(\S+?)@[\w.^~-]+(?=\s)/, '$1'); // npx vercel@latest
     s = s.replace(re, '');
   }
+}
+
+/** xargs adds names from its input, so what a recursive rm behind it deletes is unknown, however it is started. */
+function deletesInput(raw) {
+  const s = unwrap(raw, /^xargs\s/);
+  if (!/^xargs\s/.test(s)) return false;
+  const script = /(?:^|[\s/])(?:ba|z|da|k)?sh\s+(?:-\w+\s+)*-\w*c\b/.test(s) ? s : s.replace(/"(?:\\.|[^"\\])*"|'[^']*'/gs, q => (/\s/.test(q) ? '""' : q.slice(1, -1)));
+  return /(?:^|[\s"'/;|&({])rm\s(?:[^;|&]*\s)?(?:-\w*[rR]|--recursive\b)/.test(script);
 }
 
 const ENTER = '\u0001('; const LEAVE = '\u0001)'; // mark where a subshell starts and ends
@@ -85,15 +95,17 @@ export function parse(command) {
     if (c === '(') { push(); enter('('); continue; }
     if (c === ')') { if (stack.length) leave(); else push(); continue; }
     if (c === '|' && src[i - 1] !== '|' && src[i + 1] !== '|' && /^\s*(?:cd|pushd)\b/.test(cur)) { cur = ''; continue; } // a cd in a pipeline has no effect
+    if (c === '|' && src[i - 1] === '>') { cur += c; continue; } // >| file
     if (';|&\n'.includes(c)) { push(); continue; }
     cur += c;
   }
   const open = q !== null || stack.length > 0; push();
   for (const o of stack) if (o.cur.trim()) raw.push(o.cur.trim());
   const segs = raw.flatMap(r => {
+    const fed = deletesInput(r) ? ['rm -r $SUBSTITUTION'] : [];
     const bare = unwrap(r);
     const inner = /^(?:\S*\/)?(?:ba|z|da|k)?sh\s+(?:-\w+\s+)*-\w*c\s+(["'])([\s\S]*)\1/.exec(bare) || /^eval\s+(["'])([\s\S]*)\1/.exec(bare);
-    return inner ? [bare, ENTER, ...parse(inner[2]).segs, LEAVE] : [bare];
+    return inner ? [...fed, bare, ENTER, ...parse(inner[2]).segs, LEAVE] : [...fed, bare];
   });
   return { segs, open };
 }
@@ -180,9 +192,9 @@ export function checkCommand(command, { cwd = process.cwd(), base = cwd, home = 
       continue;
     }
     if ((/^rm\s/.test(s) && /\s(?:-\w*[rR]\w*|--recursive)\b/.test(s)) || REMOVE.test(s)) {
-      const targets = s.replace(/\s\d*>.*$/, '').match(/"[^"]*"|'[^']*'|\S+/g).slice(1).filter(t => !/^-/.test(t));
+      const targets = s.replace(/\s(?:\d*|&)(?:>\||>{1,2}|<)\s*&?\S+/g, '').match(/"[^"]*"|'[^']*'|\S+/g).slice(1).filter(t => !/^-/.test(t));
       const verdicts = targets.flatMap(t => expand(t, command)?.map(x => checkDelete(x, { cwd: here, base, home })) ?? ['ask']);
-      if (/^"?\$[@*]/.test(targets[0] ?? '')) verdicts.push('ask');
+      if (targets.some(t => /\$(?:[@*]|\{[@*])/.test(t) && !t.startsWith("'"))) verdicts.push('ask'); // the script's own arguments
       if (verdicts.includes('deny')) return { decision: 'deny', reason: 'This would recursively delete a system folder, your home folder, or the whole project. Name the specific folder inside it instead.' };
       if (verdicts.includes('ask') || !targets.length) ask = 'recursive deletion outside the project, or of something that cannot be resolved';
     }

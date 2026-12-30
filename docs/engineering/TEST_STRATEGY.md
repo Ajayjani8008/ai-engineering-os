@@ -5,7 +5,7 @@
 | Level | Where | Proves | Cost |
 |---|---|---|---|
 | Policy | `tests/policy.test.mjs` | Which commands and writes are denied, escalated or allowed | Free |
-| Lifecycle | `tests/{lifecycle,reviews,limits,evidence}.test.mjs` | The real CLI and hook processes enforce every transition, in temporary repositories | Free |
+| Lifecycle | `tests/{lifecycle,reviews,limits,evidence,lock}.test.mjs` | The real CLI and hook processes enforce every transition, in temporary repositories | Free |
 | Structure | `tests/lint-plugin.mjs`, `claude plugin validate --strict` | Fields are supported, references resolve, components load | Free |
 | Live session | `tests/live/e2e.sh` | Claude Code fires the hooks with the fields the code relies on | About $0.20 |
 | Judgment | `plugins/eos/evals` | Behaviour on eight hard scenarios and three controls, with and without the plugin | See the README |

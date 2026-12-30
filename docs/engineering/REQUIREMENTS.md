@@ -3,10 +3,10 @@
 
 | ID | Type | Requirement | Acceptance criteria | Status | Tasks |
 |---|---|---|---|---|---|
-| R-1 | functional | Work cannot be recorded as tested, reviewed, production-ready or deployed without evidence for the current code | Lifecycle tests show each transition refused without its evidence and refused again after the code changes | active | T-1 (reviewed) |
-| R-2 | constraint | Hard-to-undo and external actions need the user's explicit authorization | Policy tests cover deny, ask and allow cases; a live session shows a denied call | active | T-1 (reviewed) |
+| R-1 | functional | Work cannot be recorded as tested, reviewed, production-ready or deployed without evidence for the current code | Lifecycle tests show each transition refused without its evidence and refused again after the code changes | active | T-1 (tested) |
+| R-2 | constraint | Hard-to-undo and external actions need the user's explicit authorization | Policy tests cover deny, ask and allow cases; a live session shows a denied call | active | T-1 (tested) |
 | R-3 | quality | Specialist agents and skills give sound engineering judgment without adding process to simple requests | Evaluation suite: every case scores at least 0.8 with the plugin and no control case is worse than without it | active | T-2 (planned) |
-| R-4 | constraint | Reusable across projects, languages and stacks using documented Claude Code features only | Official validation passes in strict mode; init detects gates per ecosystem; works with and without git | active | T-1 (reviewed), T-2 (planned) |
+| R-4 | constraint | Reusable across projects, languages and stacks using documented Claude Code features only | Official validation passes in strict mode; init detects gates per ecosystem; works with and without git | active | T-1 (tested), T-2 (planned) |
 
 ## Changes
 

@@ -29,7 +29,7 @@ const limitLines = s => Object.entries(LIMIT_RULES).flatMap(([kind, rule]) => {
 });
 
 /** Short enough to inject into every session and subagent. */
-export function summary(s, config) {
+export function summary(s, config, stale = []) {
   const open = s.tasks.filter(t => !['production_ready', 'deployed'].includes(t.status));
   const pending = s.changes.filter(c => c.status === 'pending');
   const g = s.gateRuns.at(-1);
@@ -38,6 +38,8 @@ export function summary(s, config) {
     `Ledger CLI: node "${CLI}" (run it with "help" for commands).`,
     `Requirements: ${s.requirements.filter(r => r.status === 'active').length} active. Tasks: ${s.tasks.length} total, ${open.length} open.`,
     ...open.slice(0, 12).map(t => `- ${t.id} [${t.status}, ${t.risk} risk] ${t.title.slice(0, 120)}`),
+    ...(stale.length ? ['OUTDATED PROOF (review again before relying on these or calling them reviewed):', ...stale.slice(0, 12).map(x => `- ${x.slice(0, 400)}`),
+      ...(stale.length > 12 ? [`- and ${stale.length - 12} more: run "check"`] : [])] : []),
     ...limitLines(s),
     g ? `Last gate run ${g.id}: ${g.pass ? 'passed' : 'failed'} at ${g.at}.` : 'No gate run is recorded yet.',
     ...pending.map(c => `Pending user decision ${c.id}: ${c.action} ${c.req}${c.text ? `, new text: "${c.text}"` : ''}${c.accept ? `, new acceptance: "${c.accept}"` : ''}. Reason: ${c.reason}. The user decides by typing "eos approve ${c.id}" or "eos reject ${c.id}".`),

@@ -45,27 +45,43 @@ export const saveState = (root, state) => writeAtomic(FILE(root), JSON.stringify
 
 const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
-// Read-modify-write under a lock: parallel agents update the same ledger.
+// Critical sections last milliseconds, so an older lock belongs to a process that crashed or was suspended.
+const ABANDONED = 30_000;
+const identity = dir => { try { const st = fs.statSync(dir); return { id: `${st.ino}:${st.mtimeMs}`, old: Date.now() - st.mtimeMs > ABANDONED }; } catch { return null; } };
+
+/** Remove an abandoned lock. One process at a time, and only after a second look: another may just have replaced it with its own. */
+function reclaim(lock) {
+  const guard = `${lock}.reclaim`;
+  try { fs.mkdirSync(guard); } catch (e) {
+    if (e.code !== 'EEXIST') throw e;
+    if (identity(guard)?.old) fs.rmSync(guard, { recursive: true, force: true });
+    return;
+  }
+  try { if (identity(lock)?.old) fs.rmSync(lock, { recursive: true, force: true }); } finally { fs.rmSync(guard, { recursive: true, force: true }); }
+}
+
+/** Read-modify-write under a lock: parallel agents update the same ledger. `fn` receives a check that the lock is still ours. */
 export function withLock(root, fn) {
   const lock = path.join(root, EOS_DIR, 'state.lock');
   const deadline = Date.now() + 10_000;
   for (;;) {
     try { fs.mkdirSync(lock); break; } catch (e) {
       if (e.code !== 'EEXIST') throw e;
-      let age = 0;
-      try { age = Date.now() - fs.statSync(lock).mtimeMs; } catch { continue; } // released meanwhile
-      // Critical sections last milliseconds; 30s means the owner crashed.
-      if (age > 30_000) { fs.rmSync(lock, { recursive: true, force: true }); continue; }
+      if (identity(lock)?.old) reclaim(lock);
       if (Date.now() > deadline) throw new Error('Ledger is locked by another process');
       sleep(25);
     }
   }
-  try { return fn(); } finally { fs.rmSync(lock, { recursive: true, force: true }); }
+  const mine = identity(lock)?.id;
+  const held = () => mine !== undefined && identity(lock)?.id === mine;
+  try { return fn(held); } finally { if (held()) fs.rmSync(lock, { recursive: true, force: true }); }
 }
 
-export const mutate = (root, fn) => withLock(root, () => {
+export const mutate = (root, fn) => withLock(root, held => {
   const state = loadState(root);
   const result = fn(state);
+  // A laptop that slept in between may have lost the lock, and then someone else's update would be overwritten.
+  if (!held()) throw new Error('The ledger was taken over by another process while this one was suspended. Nothing was recorded; run it again.');
   saveState(root, state);
   return result;
 });

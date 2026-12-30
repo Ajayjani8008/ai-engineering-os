@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { detectGates, runGates } from './lib/gates.mjs';
 import { DOCS } from './lib/fingerprint.mjs';
-import { blockers, context, effectiveRisk, releaseProblems, REVIEWS_BY_RISK, riskOf, tasksUnder } from './lib/lifecycle.mjs';
+import { blockers, context, effectiveRisk, outdated, releaseProblems, REVIEWS_BY_RISK, riskOf, tasksUnder } from './lib/lifecycle.mjs';
 import { GENERATED, render, summary } from './lib/render.mjs';
 import { emptyState, EOS_DIR, findRoot, getById, loadConfig, loadState, mutate, nextId, saveState, withLock, writeAtomic } from './lib/state.mjs';
 
@@ -58,7 +58,7 @@ function init() {
   const name = o.name || path.basename(root);
   fs.mkdirSync(path.join(root, EOS_DIR), { recursive: true });
   fs.mkdirSync(path.join(root, docsDir), { recursive: true });
-  fs.writeFileSync(path.join(root, EOS_DIR, '.gitignore'), 'runtime/\nstate.lock/\n*.tmp\n');
+  fs.writeFileSync(path.join(root, EOS_DIR, '.gitignore'), 'runtime/\nstate.lock*/\n*.tmp\n');
   writeAtomic(path.join(root, EOS_DIR, 'config.json'), JSON.stringify({ docsDir, gates: detectGates(root), secretAllowPaths: [] }, null, 2) + '\n');
   const templates = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'templates');
   for (const d of DOCS) {
@@ -198,7 +198,7 @@ try {
   else {
     const root = findRoot(process.cwd());
     if (!root) throw new Error('No .eos/ found in this directory or above. Run: eos init');
-    if (cmd === 'status') console.log(summary(loadState(root), loadConfig(root)));
+    if (cmd === 'status') { const s = loadState(root); console.log(summary(s, loadConfig(root), outdated(s, context(root)))); }
     else if (cmd === 'check') {
       const p = releaseProblems(loadState(root), context(root));
       console.log(p.length ? `NOT READY\n- ${p.join('\n- ')}` : 'READY: every active requirement has verified, reviewed work on the current code.');

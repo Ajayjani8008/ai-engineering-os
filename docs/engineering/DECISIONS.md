@@ -2,6 +2,12 @@
 
 Newest first. Never rewrite an old entry; add a new one that supersedes it.
 
+## D-9: Verdicts are data, and repeated reviews start from what changed (2026-12-30, accepted)
+**Context:** In a real project, wording decided whether a review counted: an approval with a contradictory reason passed, and quoting an earlier verdict turned an approval into a rejection. Every small edit also cost complete new reviews.
+**Options:** More wording patterns (never complete); a separate tool for verdicts (plugin agents cannot bring one without an extra server); a JSON line with a list of blocking defects. For cost: let small edits keep an approval (nobody can tell a small edit from a harmless one), or keep the rule and narrow the work.
+**Decision:** The JSON line. An unclear one is a rejection until the same reviewer corrects it. Any edit still voids a review, but the next reviewer is told what changed.
+**Consequences:** The old line format no longer approves anything. The narrowing is advice to a reviewer, who may still review everything.
+
 ## D-8: Core principles are injected at session start (2026-12-30, accepted)
 **Context:** In the first evaluation, skills rarely triggered on natural phrasing, and in one case the answer offered a test retry that would hide a race condition.
 **Options:** Make skill descriptions more aggressive, which risks process on trivial work; ask users to edit CLAUDE.md, which plugins cannot do for them; inject a short note.
