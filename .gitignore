@@ -1,0 +1,36 @@
+# Secrets and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.ppk
+*.p12
+
+# Dependencies
+node_modules/
+vendor/
+.venv/
+venv/
+
+# Build output and caches
+dist/
+build/
+coverage/
+.next/
+.vercel/
+__pycache__/
+*.py[cod]
+.cache/
+
+# Logs
+*.log
+
+# Local Claude Code settings
+.claude/settings.local.json
+CLAUDE.local.md
+
+# OS and editor files
+.DS_Store
+.idea/
+.vscode/
