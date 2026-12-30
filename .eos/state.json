@@ -57,7 +57,7 @@
         "plugins/eos/hooks",
         "tests"
       ],
-      "status": "tested",
+      "status": "reviewed",
       "history": [
         {
           "at": "2026-12-30T08:22:06.445Z",
@@ -80,6 +80,12 @@
           "to": "tested",
           "note": "Gates pass after fixing the minor findings from reviews R-1 to R-3",
           "fingerprint": "68606e64f8d757c57c718e8f329a29e3b7e4f00619643e38b1efa2b2fd87e9f6"
+        },
+        {
+          "at": "2026-12-30T11:22:20.858Z",
+          "to": "reviewed",
+          "note": "Fresh independent code review approved T-1 with minor findings only; QA and security approvals already recorded for the current code",
+          "fingerprint": "1667960942139cf1fc11416f038cddcbd7b5ba592bb2c1cbb5a6d46123c4c7d6"
         }
       ]
     },
@@ -342,6 +348,19 @@
       "agentType": "eos:security-architect",
       "agentId": "a100cea24b7cb0dac",
       "at": "2026-12-30T11:18:34.042Z"
+    },
+    {
+      "id": "R-10",
+      "task": "T-1",
+      "kind": "code",
+      "verdict": "approve",
+      "summary": "evidence, review and approval rules held in every lifecycle case tried, all 269 tests pass, and the remaining findings are minor",
+      "stale": false,
+      "fingerprint": "fb143834de91a115e4c13acfb7276648530cd6c98d1e0a4a7a5332c2cee41e27",
+      "requirements": "2a1710c550e146e1c1f74222ee1b0ace5b24893c3cfcc18d6938649301c52f65",
+      "agentType": "eos:code-reviewer",
+      "agentId": "a2f4ca271e2b29379",
+      "at": "2026-12-30T11:22:11.447Z"
     }
   ],
   "approvals": [],
@@ -355,8 +374,10 @@
       "meanwhile": "treat T-1 as implemented only",
       "until": "approval from the code, QA and security reviewers",
       "id": "L-1",
-      "status": "open",
-      "at": "2026-12-30T09:58:14.357Z"
+      "status": "resolved",
+      "at": "2026-12-30T09:58:14.357Z",
+      "closed": "QA (R-7), security (R-9) and code (R-10) reviewers approved the current code",
+      "closedAt": "2026-12-30T11:22:48.260Z"
     },
     {
       "text": "Evaluation results predate the latest changes, use three runs per case, and most cases are too easy to show a difference.",
@@ -377,8 +398,56 @@
       "meanwhile": "do not claim Windows support",
       "until": "",
       "id": "L-3",
+      "status": "resolved",
+      "at": "2026-12-30T09:58:14.484Z",
+      "closed": "The full test suite passed on Linux with Node 22 and 24 in GitHub run 52739002395. Windows is recorded separately.",
+      "closedAt": "2026-12-30T11:22:48.322Z"
+    },
+    {
+      "text": "Windows and PowerShell are untested.",
+      "kind": "imperfect",
+      "affects": [],
+      "meanwhile": "do not claim Windows support",
+      "until": "a test run on Windows",
+      "id": "L-4",
       "status": "open",
-      "at": "2026-12-30T09:58:14.484Z"
+      "at": "2026-12-30T11:22:48.383Z"
+    },
+    {
+      "text": "An approval whose reason contradicts it, such as 'approve - not safe to ship', still counts as an approval, and quoting a verdict line inside a report turns an approval into a rejection.",
+      "kind": "imperfect",
+      "affects": [
+        "T-1"
+      ],
+      "meanwhile": "read the reason next to each approval, and tell reviewers to write the verdict only on the last line",
+      "until": "verdicts are returned as structured data instead of text",
+      "id": "L-5",
+      "status": "open",
+      "at": "2026-12-30T11:22:48.443Z"
+    },
+    {
+      "text": "The command guard misses some rare forms, such as rm -rf dist \"$@\" and xargs rm -rf < list.",
+      "kind": "imperfect",
+      "affects": [
+        "T-1"
+      ],
+      "meanwhile": "treat the guard as a safety aid, and keep Claude Code permission rules on",
+      "until": "",
+      "id": "L-6",
+      "status": "open",
+      "at": "2026-12-30T11:22:48.506Z"
+    },
+    {
+      "text": "After a crash, two processes could both clear the same abandoned ledger lock and lose one update. Found by reading the code, not reproduced.",
+      "kind": "imperfect",
+      "affects": [
+        "T-1"
+      ],
+      "meanwhile": "check the status after a crash",
+      "until": "a test that reproduces it, then a fix",
+      "id": "L-7",
+      "status": "open",
+      "at": "2026-12-30T11:22:48.569Z"
     }
   ]
 }

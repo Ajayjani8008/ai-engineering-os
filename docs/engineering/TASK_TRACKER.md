@@ -3,7 +3,7 @@
 
 | ID | Task | Requirements | Depends on | Risk | Status | Required reviews |
 |---|---|---|---|---|---|---|
-| T-1 | Evidence ledger, guard and permission hooks | R-1, R-2, R-4 | - | high | tested | code: reject R-8<br>qa: approve R-7<br>security: approve R-9 |
+| T-1 | Evidence ledger, guard and permission hooks | R-1, R-2, R-4 | - | high | reviewed | code: approve R-10<br>qa: approve R-7<br>security: approve R-9 |
 | T-2 | Agents, skills, principles and evaluation suite | R-3, R-4 | T-1 | standard | planned | code: pending<br>qa: pending |
 
 ## Limits
@@ -12,6 +12,10 @@ Locked: cannot be done until something changes. Imperfect: works, with a known w
 
 | ID | Kind | Limit | Affects | Needs | Meanwhile | Status |
 |---|---|---|---|---|---|---|
-| L-1 | imperfect | The latest lock, verdict and guard fixes have not had a full independent review. | T-1 | approval from the code, QA and security reviewers | treat T-1 as implemented only | open |
+| L-1 | imperfect | The latest lock, verdict and guard fixes have not had a full independent review. | T-1 | approval from the code, QA and security reviewers | treat T-1 as implemented only | resolved: QA (R-7), security (R-9) and code (R-10) reviewers approved the current code |
 | L-2 | imperfect | Evaluation results predate the latest changes, use three runs per case, and most cases are too easy to show a difference. | T-2 | a repeat run with harder cases | quote the results with their date and sample size | open |
-| L-3 | imperfect | Only macOS was tested here. Linux depends on CI, and Windows and PowerShell are untested. | - | - | do not claim Windows support | open |
+| L-3 | imperfect | Only macOS was tested here. Linux depends on CI, and Windows and PowerShell are untested. | - | - | do not claim Windows support | resolved: The full test suite passed on Linux with Node 22 and 24 in GitHub run 52739002395. Windows is recorded separately. |
+| L-4 | imperfect | Windows and PowerShell are untested. | - | a test run on Windows | do not claim Windows support | open |
+| L-5 | imperfect | An approval whose reason contradicts it, such as 'approve - not safe to ship', still counts as an approval, and quoting a verdict line inside a report turns an approval into a rejection. | T-1 | verdicts are returned as structured data instead of text | read the reason next to each approval, and tell reviewers to write the verdict only on the last line | open |
+| L-6 | imperfect | The command guard misses some rare forms, such as rm -rf dist "$@" and xargs rm -rf < list. | T-1 | - | treat the guard as a safety aid, and keep Claude Code permission rules on | open |
+| L-7 | imperfect | After a crash, two processes could both clear the same abandoned ledger lock and lose one update. Found by reading the code, not reproduced. | T-1 | a test that reproduces it, then a fix | check the status after a crash | open |
