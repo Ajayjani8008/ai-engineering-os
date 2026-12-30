@@ -1,0 +1,26 @@
+{
+  "docsDir": "docs/engineering",
+  "secretAllowPaths": [],
+  "gates": [
+    {
+      "id": "secrets",
+      "category": "security",
+      "builtin": "secrets"
+    },
+    {
+      "id": "lint",
+      "category": "static",
+      "command": "npm run lint"
+    },
+    {
+      "id": "test",
+      "category": "test",
+      "command": "npm run test"
+    },
+    {
+      "id": "plugin-validate",
+      "category": "static",
+      "command": "npm run -s validate"
+    }
+  ]
+}

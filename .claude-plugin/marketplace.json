@@ -1,0 +1,13 @@
+{
+  "name": "ai-engineering-os",
+  "description": "Evidence-gated AI software engineering for Claude Code",
+  "owner": { "name": "Ajay-jani" },
+  "plugins": [
+    {
+      "name": "eos",
+      "source": "./plugins/eos",
+      "description": "Engineering orchestrator, specialist agents and evidence-enforced quality gates",
+      "category": "development"
+    }
+  ]
+}

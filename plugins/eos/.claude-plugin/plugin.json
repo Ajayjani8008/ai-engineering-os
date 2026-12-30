@@ -1,0 +1,10 @@
+{
+  "name": "eos",
+  "displayName": "AI Engineering OS",
+  "version": "0.1.0",
+  "description": "Engineering orchestrator, specialist agents and evidence-enforced quality gates for any codebase",
+  "author": { "name": "Ajay-jani" },
+  "repository": "https://github.com/Ajay-jani/ai-engineering-os",
+  "keywords": ["engineering", "quality-gates", "code-review", "security", "architecture"],
+  "engines": { "claude-code": ">=2.1.323" }
+}

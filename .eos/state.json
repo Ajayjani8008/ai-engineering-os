@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "project": "ai-engineering-os",
+  "createdAt": "2026-12-30T08:21:35.672Z",
+  "requirements": [
+    {
+      "text": "Work cannot be recorded as tested, reviewed, production-ready or deployed without evidence for the current code",
+      "acceptance": "Lifecycle tests show each transition refused without its evidence and refused again after the code changes",
+      "type": "functional",
+      "id": "R-1",
+      "status": "active",
+      "createdAt": "2026-12-30T08:22:06.192Z",
+      "history": []
+    },
+    {
+      "text": "Hard-to-undo and external actions need the user's explicit authorization",
+      "acceptance": "Policy tests cover deny, ask and allow cases; a live session shows a denied call",
+      "type": "constraint",
+      "id": "R-2",
+      "status": "active",
+      "createdAt": "2026-12-30T08:22:06.256Z",
+      "history": []
+    },
+    {
+      "text": "Specialist agents and skills give sound engineering judgment without adding process to simple requests",
+      "acceptance": "Evaluation suite: every case scores at least 0.8 with the plugin and no control case is worse than without it",
+      "type": "quality",
+      "id": "R-3",
+      "status": "active",
+      "createdAt": "2026-12-30T08:22:06.319Z",
+      "history": []
+    },
+    {
+      "text": "Reusable across projects, languages and stacks using documented Claude Code features only",
+      "acceptance": "Official validation passes in strict mode; init detects gates per ecosystem; works with and without git",
+      "type": "constraint",
+      "id": "R-4",
+      "status": "active",
+      "createdAt": "2026-12-30T08:22:06.383Z",
+      "history": []
+    }
+  ],
+  "changes": [],
+  "tasks": [
+    {
+      "id": "T-1",
+      "title": "Evidence ledger, guard and permission hooks",
+      "reqs": [
+        "R-1",
+        "R-2",
+        "R-4"
+      ],
+      "depends": [],
+      "risk": "high",
+      "scope": [
+        "plugins/eos/scripts",
+        "plugins/eos/hooks",
+        "tests"
+      ],
+      "status": "implemented",
+      "history": [
+        {
+          "at": "2026-12-30T08:22:06.445Z",
+          "to": "planned"
+        },
+        {
+          "at": "2026-12-30T08:22:06.610Z",
+          "to": "in_progress",
+          "note": "implementation started",
+          "fingerprint": "0d24a5c263d8c9f8b0195b6d845090351e1b13140b52188933fd1957ed0e9916"
+        },
+        {
+          "at": "2026-12-30T08:22:06.702Z",
+          "to": "implemented",
+          "note": "CLI, hooks, libraries and tests written",
+          "fingerprint": "0d24a5c263d8c9f8b0195b6d845090351e1b13140b52188933fd1957ed0e9916"
+        }
+      ]
+    },
+    {
+      "id": "T-2",
+      "title": "Agents, skills, principles and evaluation suite",
+      "reqs": [
+        "R-3",
+        "R-4"
+      ],
+      "depends": [
+        "T-1"
+      ],
+      "risk": "standard",
+      "scope": [
+        "plugins/eos/agents",
+        "plugins/eos/skills",
+        "plugins/eos/evals",
+        "plugins/eos/templates"
+      ],
+      "status": "planned",
+      "history": [
+        {
+          "at": "2026-12-30T08:22:06.507Z",
+          "to": "planned"
+        }
+      ]
+    }
+  ],
+  "gateRuns": [],
+  "reviews": [],
+  "approvals": []
+}
