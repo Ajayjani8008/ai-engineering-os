@@ -19,6 +19,8 @@ const SECRETS = [
 ];
 export const findSecret = text => SECRETS.find(([, re]) => re.test(text))?.[0] ?? null;
 
+// A shell that is given its script as text: bash -c, sh -ec, bash -euo pipefail -c, bash --norc -c.
+const SHELL_C = String.raw`(?:ba|z|da|k)?sh\s+(?:[-+]\w*[oO]\s+[\w-]+\s+|--(?:rcfile|init-file)[ =]\S+\s+|--?[\w-]+\s+)*-\w*c`;
 const SHELL = /(?:^|[|;&\s/])(?:ba|z|da|k)?sh\b/;
 const DB = /(?:^|[\s/])(?:psql|mysql|mariadb|sqlite3|sqlcmd|mongosh?|cockroach|clickhouse-client)\b/;
 
@@ -41,7 +43,7 @@ function dropHeredocs(command) {
 
 // Programs that only run another program. Their own options are skipped with them.
 const LAUNCHERS = [
-  /^(?:\d*|&)(?:>\||>{1,2}|<)\s*&?[^\s<>]+\s+/, // a redirection may come first
+  /^(?:\d*|&)(?:>\||>{1,2}|<)\s*&?(?:"[^"]*"|'[^']*'|[^\s<>]+)\s+/, // a redirection may come first
   /^\w+=(?:"[^"]*"|'[^']*'|\S*)\s+/, /^(?:env|command|exec|builtin|nohup|time|then|do|else|if|while|until|!|\{)\s+(?:-\w+\s+)*/,
   /^(?:sudo|doas)\s+(?:(?:-[ugphCDRT]|--(?:user|group))[ =]\S+\s+|-\S+\s+)*/, /^(?:nice|ionice|stdbuf|setsid)\s+(?:-\S+\s+(?:\d+\s+)?)*/,
   /^(?:g?timeout)\s+(?:(?:-[ks]\s+\S+|-\S+)\s+)*\S+\s+/, /^xargs\s+(?:(?:-[InPLsd]\s*\S+|-\S+)\s+)*/,
@@ -63,7 +65,7 @@ function unwrap(s, stopAt) {
 function deletesInput(raw) {
   const s = unwrap(raw, /^xargs\s/);
   if (!/^xargs\s/.test(s)) return false;
-  const script = /(?:^|[\s/])(?:ba|z|da|k)?sh\s+(?:-\w+\s+)*-\w*c\b/.test(s) ? s : s.replace(/"(?:\\.|[^"\\])*"|'[^']*'/gs, q => (/\s/.test(q) ? '""' : q.slice(1, -1)));
+  const script = new RegExp(String.raw`(?:^|[\s/])${SHELL_C}\b`).test(s) ? s : s.replace(/"(?:\\.|[^"\\])*"|'[^']*'/gs, q => (/\s/.test(q) ? '""' : q.slice(1, -1)));
   return /(?:^|[\s"'/;|&({])rm\s(?:[^;|&]*\s)?(?:-\w*[rR]|--recursive\b)/.test(script);
 }
 
@@ -94,8 +96,8 @@ export function parse(command) {
     if (c === '&' && (src[i - 1] === '>' || src[i + 1] === '>')) { cur += c; continue; } // 2>&1, &>file
     if (c === '(') { push(); enter('('); continue; }
     if (c === ')') { if (stack.length) leave(); else push(); continue; }
-    if (c === '|' && src[i - 1] !== '|' && src[i + 1] !== '|' && /^\s*(?:cd|pushd)\b/.test(cur)) { cur = ''; continue; } // a cd in a pipeline has no effect
     if (c === '|' && src[i - 1] === '>') { cur += c; continue; } // >| file
+    if (c === '|' && src[i - 1] !== '|' && src[i + 1] !== '|' && /^\s*(?:cd|pushd)\b/.test(cur)) { cur = ''; continue; } // a cd in a pipeline has no effect
     if (';|&\n'.includes(c)) { push(); continue; }
     cur += c;
   }
@@ -104,7 +106,7 @@ export function parse(command) {
   const segs = raw.flatMap(r => {
     const fed = deletesInput(r) ? ['rm -r $SUBSTITUTION'] : [];
     const bare = unwrap(r);
-    const inner = /^(?:\S*\/)?(?:ba|z|da|k)?sh\s+(?:-\w+\s+)*-\w*c\s+(["'])([\s\S]*)\1/.exec(bare) || /^eval\s+(["'])([\s\S]*)\1/.exec(bare);
+    const inner = new RegExp(String.raw`^(?:\S*\/)?${SHELL_C}\s+(["'])([\s\S]*)\1`).exec(bare) || /^eval\s+(["'])([\s\S]*)\1/.exec(bare);
     return inner ? [...fed, bare, ENTER, ...parse(inner[2]).segs, LEAVE] : [...fed, bare];
   });
   return { segs, open };
@@ -157,6 +159,9 @@ function expand(target, command) {
   return values.map(x => x + t.slice(v[0].length));
 }
 
+/** "dist2>log" is the folder dist2 and a file, "dist 2>log" is the folder dist and an error log. */
+const withoutRedirections = s => s.replace(/("(?:\\.|[^"\\])*"|'[^']*'|\\.)|(?:(?<=\s)\d+|&)?(?:>\||>{1,2}|<)\s*&?(?:"[^"]*"|'[^']*'|[^\s<>]+)/g, (_, quoted) => quoted ?? ' ').trim();
+
 /** What deleting `target` from `cwd` would really remove. */
 function checkDelete(target, { cwd, base, home }) {
   let t = target;
@@ -179,10 +184,12 @@ function checkDelete(target, { cwd, base, home }) {
 export function checkCommand(command, { cwd = process.cwd(), base = cwd, home = os.homedir() } = {}) {
   const { segs, open } = parse(command);
   let ask = null; let here = cwd; const outer = [];
-  for (const s of segs) {
-    if (s === ENTER) { outer.push(here); continue; }
-    if (s === LEAVE) { here = outer.pop(); continue; }
-    const cd = /^(?:cd|pushd)(?:\s+(?:--\s+)?(\S+|"[^"]*"|'[^']*'))?\s*$/.exec(s.replace(/\s+\d*>{1,2}\s*&?\S+/g, ''));
+  for (const seg of segs) {
+    if (seg === ENTER) { outer.push(here); continue; }
+    if (seg === LEAVE) { here = outer.pop(); continue; }
+    // Moving and deleting are judged without redirections; the checks further down need them.
+    let s = withoutRedirections(seg);
+    const cd = /^(?:cd|pushd)(?:\s+(?:--\s+)?(\S+|"[^"]*"|'[^']*'))?\s*$/.exec(s);
     if (cd) {
       const options = expand(cd[1] ?? '~', command) ?? ['$'];
       // With several possible folders, any one inside the project stands for all of them.
@@ -192,12 +199,13 @@ export function checkCommand(command, { cwd = process.cwd(), base = cwd, home = 
       continue;
     }
     if ((/^rm\s/.test(s) && /\s(?:-\w*[rR]\w*|--recursive)\b/.test(s)) || REMOVE.test(s)) {
-      const targets = s.replace(/\s(?:\d*|&)(?:>\||>{1,2}|<)\s*&?\S+/g, '').match(/"[^"]*"|'[^']*'|\S+/g).slice(1).filter(t => !/^-/.test(t));
+      const targets = s.match(/"[^"]*"|'[^']*'|\S+/g).slice(1).filter(t => !/^-/.test(t));
       const verdicts = targets.flatMap(t => expand(t, command)?.map(x => checkDelete(x, { cwd: here, base, home })) ?? ['ask']);
       if (targets.some(t => /\$(?:[@*]|\{[@*])/.test(t) && !t.startsWith("'"))) verdicts.push('ask'); // the script's own arguments
       if (verdicts.includes('deny')) return { decision: 'deny', reason: 'This would recursively delete a system folder, your home folder, or the whole project. Name the specific folder inside it instead.' };
       if (verdicts.includes('ask') || !targets.length) ask = 'recursive deletion outside the project, or of something that cannot be resolved';
     }
+    s = seg;
     if (DB_CLIENT.test(s) && SQL_DESTROY.test(command)) ask = 'destructive database operation';
     if (REMOTE.test(s)) ask ??= 'destructive command on another computer';
     // Quoted phrases such as commit messages are prose, not options.

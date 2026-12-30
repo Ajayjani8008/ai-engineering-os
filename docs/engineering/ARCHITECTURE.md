@@ -20,7 +20,7 @@ The orchestrator is a skill in the main conversation. Nine agents do design, bui
 
 1. A **fingerprint** hashes the content of all tracked and unignored files, except `.eos/` and the engineering documents.
 2. A **gate run** stores its result with the fingerprint and a hash of the gate configuration. Changing either voids it.
-3. A **review** is written by a hook when a reviewer agent finishes. Claude Code supplies the agent's type, so the main agent cannot claim to be the reviewer. The tree is recorded when the reviewer starts; if source changed by the end, the review is void. QA may change tests. An unclear verdict is recorded as a rejection, and the same reviewer is asked once to correct it.
+3. A **review** is written by a hook when a reviewer agent finishes. Claude Code supplies the agent's type, so the main agent cannot claim to be the reviewer. The tree is recorded when the reviewer starts; if source changed by the end, the review is void. QA may change tests. An unclear verdict is recorded as a rejection, and the same reviewer is asked to correct it. The correction replaces a rejection that nobody stated for that task; a stated one stays.
 4. An **approval** is written only when a user message consists of nothing but `eos approve ...`.
 
 States: planned, in_progress, implemented, tested (gates pass on this code), reviewed (required independent reviews approve this code), production_ready (still current, documents complete, no open change), deployed (owner approved this code).

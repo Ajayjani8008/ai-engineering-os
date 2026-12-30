@@ -3,7 +3,7 @@
 
 | ID | Task | Requirements | Depends on | Risk | Status | Required reviews |
 |---|---|---|---|---|---|---|
-| T-1 | Evidence ledger, guard and permission hooks | R-1, R-2, R-4 | - | high | tested | code: reject R-12<br>qa: reject R-14<br>security: reject R-15 |
+| T-1 | Evidence ledger, guard and permission hooks | R-1, R-2, R-4 | - | high | tested | code: reject R-17<br>qa: reject R-14<br>security: reject R-18 |
 | T-2 | Agents, skills, principles and evaluation suite | R-3, R-4 | T-1 | standard | planned | code: pending<br>qa: pending |
 
 ## Limits

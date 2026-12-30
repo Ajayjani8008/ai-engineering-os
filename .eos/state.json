@@ -323,6 +323,44 @@
       "pass": true,
       "testsRan": true,
       "id": "G-5"
+    },
+    {
+      "at": "2026-12-30T13:44:10.932Z",
+      "fingerprint": "5e6587913005d427ccaafaeec399df7901416dbd439940e453465c574e0f303e",
+      "configHash": "ae6355630b4287087fc37b0e9c656382794b73ed8ac3c9a1fc8d71f1434ca35f",
+      "results": [
+        {
+          "id": "secrets",
+          "category": "security",
+          "ok": true,
+          "advisory": false,
+          "ms": 11
+        },
+        {
+          "id": "lint",
+          "category": "static",
+          "ok": true,
+          "advisory": false,
+          "ms": 203
+        },
+        {
+          "id": "test",
+          "category": "test",
+          "ok": true,
+          "advisory": false,
+          "ms": 22321
+        },
+        {
+          "id": "plugin-validate",
+          "category": "static",
+          "ok": true,
+          "advisory": false,
+          "ms": 1591
+        }
+      ],
+      "pass": true,
+      "testsRan": true,
+      "id": "G-6"
     }
   ],
   "reviews": [
@@ -533,6 +571,32 @@
       "agentType": "eos:security-architect",
       "agentId": "a8667d848c8cd9b55",
       "at": "2026-12-30T13:37:17.344Z"
+    },
+    {
+      "id": "R-17",
+      "task": "T-1",
+      "kind": "code",
+      "verdict": "reject",
+      "summary": "lifecycle.mjs onOneLine/reviewsFromReport: a rejection whose JSON is spread over several lines and contains an odd unescaped quote is never recorded, and is not even asked about when it is fenced and the report also holds a proper verdict, so an earlier approval still counts and the task advances to reviewed - Read the full script diff and its callers, ran the lock, review and policy tests, and reproduced the lost rejection through the real hooks and CLI in a throwaway project",
+      "stale": false,
+      "fingerprint": "df915b9ec43d511d9ad4c8b94059845d8486d73048c4855c248e781f7f5813e8",
+      "requirements": "2a1710c550e146e1c1f74222ee1b0ace5b24893c3cfcc18d6938649301c52f65",
+      "agentType": "eos:code-reviewer",
+      "agentId": "aa243ad6bff0496e8",
+      "at": "2026-12-30T13:37:43.257Z"
+    },
+    {
+      "id": "R-18",
+      "task": "T-1",
+      "kind": "security",
+      "verdict": "reject",
+      "summary": "A rejection is silently lost, with no record and no question to the reviewer, when its JSON verdict names an unknown task id, or when prose separates the verdict heading from the JSON in a report that also holds a proper verdict for another task (lifecycle.mjs, reviewsFromReport and onOneLine); Recursive deletion passes the guard when the shell has an option with a separate value or a long option, for example xargs bash -euo pipefail -c 'rm -rf ...' and bash -euo pipefail -c 'rm -rf ~' (policy.mjs, deletesInput and parse) - Read the changes since 92e5cab, ran the review, lock and policy tests (279 passed), and probed the guard and verdict parser directly, which reproduced both defects.",
+      "stale": false,
+      "fingerprint": "df915b9ec43d511d9ad4c8b94059845d8486d73048c4855c248e781f7f5813e8",
+      "requirements": "2a1710c550e146e1c1f74222ee1b0ace5b24893c3cfcc18d6938649301c52f65",
+      "agentType": "eos:security-architect",
+      "agentId": "a8667d848c8cd9b55",
+      "at": "2026-12-30T13:38:09.345Z"
     }
   ],
   "approvals": [],

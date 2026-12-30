@@ -124,6 +124,9 @@ function recordReview(text) {
   const files = snapshot(root, loadConfig(root).docsDir); const start = readJson(file);
   const { unclear, approved } = mutate(root, s => {
     const found = reviewsFromReport({ text, kind, state: s, start, files }); const approved = [];
+    // This reviewer's own unclear report is replaced once its verdict is clear.
+    if (!found.unclear.length && found.reviews.length) s.reviews = s.reviews.filter(r => !(r.provisional && r.agentId === input.agent_id && r.kind === kind));
+    if (!found.unclear.length && !/EOS-VERDICT/i.test(text) && start?.asked) s.reviews = s.reviews.filter(r => !(r.provisional && r.agentId === input.agent_id && !/\breject/i.test(r.summary)));
     for (const r of found.reviews) {
       const prev = s.reviews.filter(x => x.task === r.task && x.kind === kind && x.agentId === input.agent_id).at(-1);
       // A report can arrive through SubagentHandback and again at SubagentStop. Only an exact repeat is dropped.
@@ -145,12 +148,13 @@ function reviewReport(text) {
   const kind = REVIEWER_KIND[input.agent_type]; if (!kind) return;
   const file = runtimeFile(root, 'agent', input.agent_id); const before = readJson(file);
   let unclear = recordReview(text);
-  if (event === 'PostToolUse') { if (before) fs.writeFileSync(file, JSON.stringify({ ...before, handed: unclear })); }
+  const handover = event === 'PostToolUse';
   // After a clean handover the last message is only a sign-off, and after an unclear one it may be the correction.
-  else if (before?.handed && !/EOS-VERDICT/i.test(text ?? '')) unclear = before.handed;
-  // Ask once. An answer that is still unclear stays a rejection.
-  if (!unclear.length || (event === 'SubagentStop' && (input.stop_hook_active || before?.asked))) return;
-  if (event === 'SubagentStop' && before) fs.writeFileSync(file, JSON.stringify({ ...before, asked: true }));
+  if (!handover && before?.handed && !/EOS-VERDICT/i.test(text ?? '')) unclear = before.handed;
+  // Ask at most once per handover and once at the end. An answer that is still unclear stays a rejection.
+  const ask = unclear.length > 0 && !(handover ? before?.askedAtHandover : input.stop_hook_active || before?.asked);
+  if (before) fs.writeFileSync(file, JSON.stringify({ ...before, ...(handover && { handed: unclear }), ...(ask && { asked: true, ...(handover && { asked: before.asked, askedAtHandover: true }) }) }));
+  if (!ask) return;
   emit({ decision: 'block', reason: askAgain(unclear) });
 }
 
